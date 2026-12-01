@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Lightbox open: keep header from capturing clicks, but leave it visible under the dim overlay. */
+body[data-lightbox-open='1'] [data-site-header] {
+  pointer-events: none !important;
+}
+
 :root {
   color-scheme: light;
   --theme-body-bg: #e8eef6;

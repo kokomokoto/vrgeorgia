@@ -30,7 +30,11 @@ export function measureHeaderItemSizes(
   host.querySelectorAll<HTMLElement>('[data-header-item]').forEach((el) => {
     const id = el.getAttribute('data-header-item') as HeaderItemId | null;
     if (!id || !HEADER_ITEM_IDS.includes(id)) return;
+    // Hidden-by-opacity chips must not steal gap in the public fit pass.
+    const opacity = Number.parseFloat(getComputedStyle(el).opacity || '1');
+    if (Number.isFinite(opacity) && opacity <= 0.02) return;
     const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
     sizes[id] = {
       wPct: ((r.width + ring) / box.width) * 100,
       hPct: ((r.height + ring) / box.height) * 100,

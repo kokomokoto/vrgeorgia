@@ -24,3 +24,5 @@ At the end of each task, include:
 - Verified:
 - Result:
 - Remaining issue:
+
+- Before **ატვირთე** / online deploy, also run the regression gate in `docs/regression/CHECKLIST.md` and report each REG-* as pass/fail/skipped. Do not deploy on fail unless the user explicitly overrides.

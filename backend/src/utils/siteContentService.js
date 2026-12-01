@@ -40,6 +40,16 @@ function safeHttpsUrl(raw) {
   return /^https:\/\//i.test(url) ? url : '';
 }
 
+function normalizeCompareSide(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const url = safeHttpsUrl(raw.url);
+  if (!url) return null;
+  return {
+    kind: raw.kind === 'video' ? 'video' : 'image',
+    url,
+  };
+}
+
 function normalizeServiceProjects(raw) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
@@ -65,11 +75,30 @@ function normalizeServiceProjects(raw) {
       });
       if (media.length >= 30) break;
     }
+    const compareSeen = new Set();
+    const compares = [];
+    const comparesIn = Array.isArray(item.compares) ? item.compares : [];
+    for (const row of comparesIn) {
+      const before = normalizeCompareSide(row?.before);
+      const after = normalizeCompareSide(row?.after);
+      if (!before || !after) continue;
+      let compareId = slugifyId(row?.id, `compare-${compares.length + 1}`);
+      if (compareSeen.has(compareId)) compareId = `${compareId}-${compares.length + 1}`;
+      compareSeen.add(compareId);
+      compares.push({
+        id: compareId,
+        before,
+        after,
+        labelBefore: normalizeLocalized(row?.labelBefore),
+        labelAfter: normalizeLocalized(row?.labelAfter),
+      });
+      if (compares.length >= 10) break;
+    }
     const title = normalizeLocalized(item.title);
     const body = normalizeLocalized(item.body);
     const hasText = [title.ka, title.en, title.ru, body.ka, body.en, body.ru].some((v) => v.trim());
-    if (!hasText && media.length === 0) continue;
-    projects.push({ id, title, body, media });
+    if (!hasText && media.length === 0 && compares.length === 0) continue;
+    projects.push({ id, title, body, media, compares });
     if (projects.length >= 40) break;
   }
   return projects;

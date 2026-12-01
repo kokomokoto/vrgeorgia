@@ -1,0 +1,35 @@
+---
+description: Before deploy or health claims, run docs/regression checklist
+alwaysApply: true
+---
+
+# Regression gate
+
+Canonical folder: `docs/regression/`
+
+## Mandatory before deploy / "ატვირთე"
+
+1. Read `docs/regression/README.md` and `docs/regression/CHECKLIST.md`
+2. Run active REG-* checks in runtime (backend up first)
+3. Report:
+
+```text
+Regression:
+- REG-000: pass | fail | skipped (...)
+Deploy allowed: yes | no
+```
+
+4. If any required check fails: fix first, or get explicit user override before push/deploy
+5. Do not claim "everything is fine" from code inspection alone when this gate applies
+
+## Adding issues
+
+Any agent who finds a **repeatable** bug must update:
+- `docs/regression/CHECKLIST.md`
+- `docs/regression/HISTORY.md`
+
+Follow `docs/regression/ADD_ISSUE.md`.
+
+## New chat / new tab
+
+If the user says to check "the folder" / regression / before upload: start at `docs/regression/`, then verify the live app against `CHECKLIST.md`.

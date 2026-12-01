@@ -651,6 +651,19 @@ export async function uploadServicesMediaFile(file: File) {
   });
 }
 
+/** Tenor/Giphy page → direct CDN GIF/video URL */
+export async function resolveExternalMediaUrl(url: string) {
+  return request<{
+    url: string;
+    kind?: 'image' | 'gif' | 'video';
+    resolved?: boolean;
+  }>('/api/content/resolve-media', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+    timeoutMs: 20_000,
+  });
+}
+
 /** საიტის ლოგო → Cloudinary */
 export async function uploadBrandingLogoFile(file: File) {
   const form = new FormData();

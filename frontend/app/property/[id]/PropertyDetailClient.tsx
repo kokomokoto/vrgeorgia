@@ -28,7 +28,6 @@ import {
   startPropertyGalleryPreload,
 } from '@/lib/preloadPropertyPhotos';
 import { LightboxZoomImage } from '@/components/LightboxZoomImage';
-import { cloudinaryWatermarkedDownloadUrl } from '@/lib/imageUrl';
 import { useHorizontalSwipe } from '@/lib/useHorizontalSwipe';
 import { toYouTubeEmbedUrl } from '@/lib/youtubeEmbed';
 import { resolveTourPublicUrl } from '@/lib/tourBuilder';
@@ -63,12 +62,6 @@ function useShortLandscape() {
 }
 
 // Lightbox — ჩვეულებრივი ფოტო ან 360° პანორამა
-function photoDownloadLabel(lang: string): string {
-  if (lang.startsWith('en')) return 'Download';
-  if (lang.startsWith('ru')) return 'Скачать';
-  return 'გადმოწერა';
-}
-
 function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, t }: {
   photos: string[];
   panoramaPhotos?: string[];
@@ -77,7 +70,6 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
   onChangeIndex: (i: number) => void;
   t: (key: string) => string;
 }) {
-  const { i18n } = useTranslation();
   const photoUrl = photos[index];
   const is360 = isPanoramaPhoto(photoUrl, panoramaPhotos);
   const displayUrl = is360
@@ -100,8 +92,10 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
     setPortalReady(true);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.body.dataset.lightboxOpen = '1';
     return () => {
       document.body.style.overflow = prevOverflow;
+      delete document.body.dataset.lightboxOpen;
     };
   }, []);
 
@@ -142,7 +136,7 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
 
   return createPortal(
     <div
-      className="fixed inset-0 !z-[9999] flex items-center justify-center bg-black/90"
+      className="fixed inset-0 !z-[9999] flex items-stretch justify-center overflow-hidden bg-black/85 px-2 py-3 md:px-4 md:py-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -151,158 +145,151 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
         <button
           type="button"
           aria-label={t('previous_photo') || 'Previous photo'}
-          className={`absolute left-0 z-[10000] flex w-10 cursor-pointer items-center justify-center bg-gradient-to-r from-black/35 to-transparent transition-colors hover:from-black/50 md:w-20 ${
-            shortLandscape ? 'top-0 h-full' : 'top-16 h-[calc(100%-9rem)] md:top-28'
+          className={`absolute left-0 z-[10001] flex w-12 cursor-pointer items-center justify-center transition-colors hover:bg-black/25 md:w-20 ${
+            shortLandscape ? 'top-0 h-full' : 'top-12 bottom-20'
           }`}
           onClick={(e) => { e.stopPropagation(); goPrev(); }}
         >
-          <span className="text-white/80 text-5xl leading-none drop-shadow-lg hover:text-white transition-colors">
+          <span className="text-4xl leading-none text-white/90 drop-shadow-lg transition-colors hover:text-white md:text-5xl">
             ‹
           </span>
         </button>
       )}
-      
-      {is360 ? (
-        <div
-          className="mx-auto flex w-[min(96vw,1600px)] flex-col items-center touch-none"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div
-            ref={viewerWrapRef}
-            className={
-              shortLandscape
-                ? 'relative h-[100dvh] w-full min-h-0'
-                : 'relative h-[min(94vh,1040px)] w-full min-h-[560px]'
-            }
-          >
-          <PanoramaViewer
-            key={viewerUrl}
-            src={viewerUrl}
-            showNavbar={false}
-            onInteract={hide360Overlay}
-            className="h-full w-full rounded-lg"
-          />
 
-          <button
-            type="button"
-            aria-label="სრული ეკრანი"
-            className="absolute bottom-4 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-lg bg-black/55 text-white shadow-lg backdrop-blur-sm transition-all hover:bg-black/75"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleViewerFullscreen();
-            }}
-          >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5" />
-            </svg>
-          </button>
-
-          {show360Ui && (
-            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-              <span className="select-none rounded-2xl bg-black/50 px-8 py-4 text-5xl font-bold tracking-wide text-white shadow-2xl backdrop-blur-sm md:text-6xl">
-                360°
-              </span>
-            </div>
-          )}
-
-          </div>
-        </div>
-      ) : (
+      <div
+        className={
+          shortLandscape
+            ? 'absolute inset-0 z-[10000] flex flex-col'
+            // Full-height column: photo fills above; thumbs + counter stay tight and sit at the bottom.
+            : 'relative z-[10000] mx-12 flex h-full w-[min(calc(100vw-6.5rem),1760px)] max-h-full flex-col md:mx-20 md:w-[min(calc(100vw-10rem),1760px)]'
+        }
+        onClick={(e) => {
+          // Only empty column chrome closes here. Do NOT stopPropagation —
+          // letterbox clicks must bubble to the dialog backdrop onClick.
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
         <div
           className={
             shortLandscape
-              ? 'absolute inset-0 flex items-center justify-center'
-              : 'flex h-[min(86vh,calc(100dvh-10rem))] w-[min(96vw,calc(100vw-3rem))] max-w-[1600px] items-center justify-center'
+              ? 'relative min-h-0 flex-1'
+              : 'relative min-h-0 w-full flex-1'
           }
-          onClick={(e) => e.stopPropagation()}
         >
-          <LightboxZoomImage
-            key={displayUrl}
-            src={displayUrl}
-            alt={`Photo ${index + 1}`}
-            onSwipeLeft={lightboxGoNext}
-            onSwipeRight={lightboxGoPrev}
-          />
+          {is360 ? (
+            <div
+              ref={viewerWrapRef}
+              className="relative h-full w-full touch-none"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) onClose();
+                else e.stopPropagation();
+              }}
+            >
+              <PanoramaViewer
+                key={viewerUrl}
+                src={viewerUrl}
+                showNavbar={false}
+                onInteract={hide360Overlay}
+                className="h-full w-full rounded-lg"
+              />
+              <button
+                type="button"
+                aria-label="სრული ეკრანი"
+                className="absolute bottom-4 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-lg bg-black/55 text-white shadow-lg backdrop-blur-sm transition-all hover:bg-black/75"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleViewerFullscreen();
+                }}
+              >
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5" />
+                </svg>
+              </button>
+              {show360Ui && (
+                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                  <span className="select-none rounded-2xl bg-black/50 px-8 py-4 text-5xl font-bold tracking-wide text-white shadow-2xl backdrop-blur-sm md:text-6xl">
+                    360°
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <LightboxZoomImage
+              key={displayUrl}
+              src={displayUrl}
+              alt={`Photo ${index + 1}`}
+              onSwipeLeft={lightboxGoNext}
+              onSwipeRight={lightboxGoPrev}
+              onBackgroundClick={onClose}
+            />
+          )}
         </div>
-      )}
-      
+
+        {photoCount > 1 ? (
+          <div
+            className="mt-3 flex max-w-full shrink-0 justify-center gap-1.5 overflow-x-auto overflow-y-hidden px-2 py-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar]:bg-transparent"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {photos.map((p, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => onChangeIndex(i)}
+                className={`flex-shrink-0 overflow-hidden rounded-md border-2 transition-all ${
+                  shortLandscape ? 'h-9 w-9' : 'h-11 w-11 md:h-12 md:w-12'
+                } ${
+                  i === index ? 'scale-110 border-white' : 'border-transparent opacity-60 hover:opacity-100'
+                }`}
+              >
+                <img
+                  src={resolveImageUrl(p, 'thumb', {
+                    isPanorama: isPanoramaPhoto(p, panoramaPhotos),
+                    watermark: !isPanoramaPhoto(p, panoramaPhotos),
+                  })}
+                  alt={`Photo ${i + 1}`}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div
+          className="mt-1 mb-1 flex shrink-0 justify-center md:mb-1.5"
+          onClick={(e) => e.stopPropagation()}
+          aria-live="polite"
+        >
+          <span className="rounded-full bg-zinc-900 px-3 py-0.5 text-sm font-semibold tracking-wide text-white shadow-[0_2px_10px_rgba(0,0,0,0.55)] ring-1 ring-white/35">
+            {index + 1} / {photos.length}
+          </span>
+        </div>
+      </div>
+
       {photoCount > 1 && (
         <button
           type="button"
           aria-label={t('next_photo') || 'Next photo'}
-          className={`absolute right-0 z-[10000] flex w-10 cursor-pointer items-center justify-center bg-gradient-to-l from-black/35 to-transparent transition-colors hover:from-black/50 md:w-20 ${
-            shortLandscape ? 'top-0 h-full' : 'top-16 h-[calc(100%-9rem)] md:top-28'
+          className={`absolute right-0 z-[10001] flex w-12 cursor-pointer items-center justify-center transition-colors hover:bg-black/25 md:w-20 ${
+            shortLandscape ? 'top-0 h-full' : 'top-12 bottom-20'
           }`}
           onClick={(e) => { e.stopPropagation(); goNext(); }}
         >
-          <span className="text-white/80 text-5xl leading-none drop-shadow-lg hover:text-white transition-colors">
+          <span className="text-4xl leading-none text-white/90 drop-shadow-lg transition-colors hover:text-white md:text-5xl">
             ›
           </span>
         </button>
-      )}
-      
-      <div
-        className={`absolute left-1/2 z-[10000] -translate-x-1/2 rounded-full bg-black/50 px-4 py-2 text-sm text-white ${
-          shortLandscape ? 'bottom-2' : 'bottom-4'
-        }`}
-      >
-        {index + 1} / {photos.length}
-      </div>
-      <div
-        className={`absolute left-1/2 z-[10000] flex -translate-x-1/2 gap-1.5 overflow-x-auto p-2 ${
-          shortLandscape
-            ? 'bottom-10 max-w-[min(92vw,calc(100vw-5rem))]'
-            : 'bottom-16 max-w-[80vw]'
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {photos.map((p, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => onChangeIndex(i)}
-            className={`flex-shrink-0 overflow-hidden rounded-md border-2 transition-all ${
-              shortLandscape ? 'h-9 w-9' : 'h-12 w-12'
-            } ${
-              i === index ? 'scale-110 border-white' : 'border-transparent opacity-60 hover:opacity-100'
-            }`}
-          >
-            <img
-              src={resolveImageUrl(p, 'thumb', {
-                isPanorama: isPanoramaPhoto(p, panoramaPhotos),
-                watermark: !isPanoramaPhoto(p, panoramaPhotos),
-              })}
-              alt={`Photo ${i + 1}`}
-              className="h-full w-full object-cover"
-            />
-          </button>
-        ))}
-      </div>
-
-      {!is360 && photoUrl && (
-        <a
-          href={cloudinaryWatermarkedDownloadUrl(photoUrl)}
-          className="absolute left-4 top-4 z-[10001] flex h-11 items-center gap-1.5 rounded-full bg-black/60 px-3.5 text-sm font-medium text-white shadow-lg transition-colors hover:bg-black/80"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" />
-          </svg>
-          {photoDownloadLabel(i18n.language || 'ka')}
-        </a>
       )}
 
       <button
         type="button"
         aria-label={t('close') || 'Close'}
-        className="absolute top-4 right-4 z-[10001] flex h-11 w-11 items-center justify-center rounded-full bg-black/60 p-0 text-white shadow-lg transition-colors hover:bg-black/80"
+        className="absolute right-4 top-4 z-[10001] flex h-10 w-10 items-center justify-center rounded-full bg-black/50 p-0 text-white shadow-lg transition-colors hover:bg-black/70 md:right-5 md:top-5"
         onClick={(e) => {
           e.stopPropagation();
           onClose();
         }}
       >
         <svg
-          className="block h-6 w-6 shrink-0"
+          className="block h-5 w-5 shrink-0"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -816,20 +803,38 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
             // The active photo is always in the markup (SSR / LCP / crawlers);
             // the rest mount once the background preloader has them cached.
             if (!active && !loadedGalleryPhotos.has(photo)) return null;
+            const src = resolveGalleryPhotoUrl(photo, property.panoramaPhotos);
+            const alt = `${displayTitle || 'Property'}${addressLine ? `, ${addressLine}` : ''} — ${t('photo') || 'photo'} ${idx + 1}`;
             return (
-              <img
+              <span
                 key={photo}
-                src={resolveGalleryPhotoUrl(photo, property.panoramaPhotos)}
-                alt={`${displayTitle || 'Property'}${addressLine ? `, ${addressLine}` : ''} — ${t('photo') || 'photo'} ${idx + 1}`}
-                width={1600}
-                height={900}
-                fetchPriority={active ? 'high' : 'auto'}
-                decoding={active ? 'sync' : 'async'}
-                loading={active ? 'eager' : 'lazy'}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${
+                className={`absolute inset-0 transition-opacity duration-150 ${
                   active ? 'z-[1] opacity-100 group-hover:opacity-95' : 'z-0 opacity-0'
                 }`}
-              />
+                aria-hidden={!active}
+              >
+                {/* Pillarbox fill: same photo blurred behind so portrait shots aren't cropped. */}
+                <img
+                  src={src}
+                  alt=""
+                  aria-hidden
+                  width={1600}
+                  height={900}
+                  decoding={active ? 'sync' : 'async'}
+                  loading={active ? 'eager' : 'lazy'}
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
+                />
+                <img
+                  src={src}
+                  alt={alt}
+                  width={1600}
+                  height={900}
+                  fetchPriority={active ? 'high' : 'auto'}
+                  decoding={active ? 'sync' : 'async'}
+                  loading={active ? 'eager' : 'lazy'}
+                  className="absolute inset-0 h-full w-full object-contain"
+                />
+              </span>
             );
           })}
           {displayPhotoUrl && !loadedGalleryPhotos.has(displayPhotoUrl) && (

@@ -63,6 +63,59 @@ import {
   findPhotolessProperties,
   mergeDuplicateProperties,
 } from '../services/duplicateProperties.js';
+import {
+  needsExternalMediaResolve,
+  resolveExternalMediaUrl,
+} from '../utils/resolveExternalMediaUrl.js';
+
+async function resolveServicesMediaUrls(normalized) {
+  const sections = await Promise.all(
+    (normalized.sections || []).map(async (section) => {
+      let imageUrl = String(section.imageUrl || '').trim();
+      if (imageUrl && needsExternalMediaResolve(imageUrl)) {
+        try {
+          const r = await resolveExternalMediaUrl(imageUrl);
+          if (r?.url) imageUrl = r.url;
+        } catch {
+          /* keep original page URL */
+        }
+      }
+      const projects = Array.isArray(section.projects)
+        ? await Promise.all(
+            section.projects.map(async (project) => {
+              if (!project) return project;
+              const resolveItemUrl = async (item) => {
+                const url = String(item?.url || '').trim();
+                if (!url || !needsExternalMediaResolve(url)) return item;
+                try {
+                  const r = await resolveExternalMediaUrl(url);
+                  return r?.url ? { ...item, url: r.url } : item;
+                } catch {
+                  return item;
+                }
+              };
+              const media = Array.isArray(project.media)
+                ? await Promise.all(project.media.map(resolveItemUrl))
+                : project.media;
+              const compares = Array.isArray(project.compares)
+                ? await Promise.all(
+                    project.compares.map(async (row) => {
+                      if (!row) return row;
+                      const before = row.before ? await resolveItemUrl(row.before) : row.before;
+                      const after = row.after ? await resolveItemUrl(row.after) : row.after;
+                      return { ...row, before, after };
+                    })
+                  )
+                : project.compares;
+              return { ...project, media, compares };
+            })
+          )
+        : section.projects;
+      return { ...section, imageUrl, projects };
+    })
+  );
+  return { ...normalized, sections };
+}
 
 function extFromUpload(file) {
   const mime = String(file?.mimetype || '').toLowerCase();
@@ -1671,7 +1724,7 @@ router.get('/content/services', requireAuth, adminMiddleware, async (_req, res) 
 
 router.put('/content/services', requireAuth, adminMiddleware, async (req, res) => {
   try {
-    const normalized = normalizeServicesContent({
+    let normalized = normalizeServicesContent({
       page: req.body?.page,
       sections: req.body?.sections,
     });
@@ -1689,6 +1742,8 @@ router.put('/content/services', requireAuth, adminMiddleware, async (req, res) =
         message: 'გამოქვეყნებულ მომსახურებებს სჭირდება ქართული სათაური და ტექსტი (ან დამალე)',
       });
     }
+
+    normalized = await resolveServicesMediaUrls(normalized);
 
     const doc = await ensureServicesContent();
     doc.servicesPage = normalized.page;

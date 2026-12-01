@@ -47,6 +47,26 @@ export function normalizeMediaUrlInput(raw: string): string | null {
   }
 }
 
+/** Tenor/Giphy share pages are HTML — need CDN resolve before <img>/<video>. */
+export function needsExternalMediaResolve(rawUrl: string): boolean {
+  const url = String(rawUrl || '').trim();
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
+    if (host === 'tenor.com') return true;
+    if (host === 'giphy.com') {
+      return /\/gifs\//i.test(u.pathname) || /\/media\//i.test(u.pathname);
+    }
+    if (host === 'media.giphy.com' || host === 'i.giphy.com') return false;
+    if (host === 'media.tenor.com' || host === 'c.tenor.com') return false;
+    if (host === 'media1.tenor.com') return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function makeExternalMediaId(kind: DesignMediaKind, url: string): string {
   return `${EXT_PREFIX}${kind}:${encodeURIComponent(url.trim())}`;
 }

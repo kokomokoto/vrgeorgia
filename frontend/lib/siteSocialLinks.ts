@@ -214,13 +214,99 @@ export function siteSocialChatUrl(network: SiteSocialNetwork, raw: string): stri
   return withHttps(trimmed);
 }
 
-export function configuredSiteSocials(links: SiteSocialLinks): {
+/**
+ * პროფილის/ნომრის ველი → სოციალური გვერდის URL (არა მესენჯერი / DM).
+ * ფუტერისთვის და schema sameAs-ისთვის — Facebook/Instagram გვერდზე გადის,
+ * არა m.me / ig.me ჩათზე.
+ */
+export function siteSocialProfileUrl(network: SiteSocialNetwork, raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  if (network === 'facebook') {
+    const messenger = trimmed.match(
+      /(?:https?:\/\/)?(?:m\.me|www\.messenger\.com\/t)\/([A-Za-z0-9.]+)/i
+    );
+    if (messenger) return `https://www.facebook.com/${messenger[1]}`;
+    try {
+      const u = new URL(withHttps(trimmed));
+      if (/facebook\.com|fb\.com/i.test(u.hostname)) {
+        const id = u.searchParams.get('id');
+        if (id) return `https://www.facebook.com/profile.php?id=${encodeURIComponent(id)}`;
+        const seg = lastPathSegment(u.pathname);
+        if (
+          seg &&
+          !['profile.php', 'people', 'pages', 'share', 'sharer', 'watch'].includes(seg.toLowerCase())
+        ) {
+          return `https://www.facebook.com/${seg}`;
+        }
+        return withHttps(trimmed);
+      }
+    } catch {
+      /* ignore */
+    }
+    if (/^[A-Za-z0-9.]+$/.test(trimmed)) return `https://www.facebook.com/${trimmed}`;
+    return withHttps(trimmed);
+  }
+
+  if (network === 'instagram') {
+    const igMe = trimmed.match(/(?:https?:\/\/)?(?:www\.)?ig\.me\/m\/([A-Za-z0-9._]+)/i);
+    if (igMe) return `https://www.instagram.com/${igMe[1]}/`;
+    try {
+      const u = new URL(withHttps(trimmed));
+      if (/instagram\.com/i.test(u.hostname)) {
+        const parts = u.pathname.split('/').filter(Boolean);
+        if (parts[0]?.toLowerCase() === 'direct') {
+          const user = (parts[1] || '').replace(/^@/, '');
+          if (user && /^[A-Za-z0-9._]{1,30}$/.test(user)) {
+            return `https://www.instagram.com/${user}/`;
+          }
+        }
+        const reserved = new Set([
+          'p',
+          'reel',
+          'reels',
+          'stories',
+          'explore',
+          'accounts',
+          'tv',
+          'share',
+          'about',
+          'direct',
+        ]);
+        const user = (parts[0] || '').replace(/^@/, '');
+        if (user && !reserved.has(user.toLowerCase()) && /^[A-Za-z0-9._]{1,30}$/.test(user)) {
+          return `https://www.instagram.com/${user}/`;
+        }
+        return withHttps(trimmed);
+      }
+    } catch {
+      /* ignore */
+    }
+    const handle = trimmed.replace(/^@/, '');
+    if (/^[A-Za-z0-9._]{1,30}$/.test(handle)) return `https://www.instagram.com/${handle}/`;
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return null;
+  }
+
+  // YouTube / TikTok / X / LinkedIn უკვე გვერდის URL-ებია chat resolver-ში.
+  // WhatsApp / Telegram — პროფილის გვერდი არ აქვთ იმავე სახით; t.me / wa.me რჩება.
+  return siteSocialChatUrl(network, trimmed);
+}
+
+export type SiteSocialHrefMode = 'chat' | 'profile';
+
+export function configuredSiteSocials(
+  links: SiteSocialLinks,
+  mode: SiteSocialHrefMode = 'chat'
+): {
   network: SiteSocialNetwork;
   href: string;
 }[] {
+  const resolve = mode === 'profile' ? siteSocialProfileUrl : siteSocialChatUrl;
   const out: { network: SiteSocialNetwork; href: string }[] = [];
   for (const network of SITE_SOCIAL_NETWORKS) {
-    const href = siteSocialChatUrl(network, links[network]);
+    const href = resolve(network, links[network]);
     if (href) out.push({ network, href });
   }
   return out;

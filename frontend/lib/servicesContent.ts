@@ -33,12 +33,28 @@ export type ServiceProjectMedia = {
   url: string;
 };
 
+/** იყო / გახდა შედარება — ორი ფოტო ან ორი ვიდეო სლაიდერით */
+export type ServiceProjectCompareSide = {
+  kind: ServiceMediaKind;
+  url: string;
+};
+
+export type ServiceProjectCompare = {
+  id: string;
+  before: ServiceProjectCompareSide;
+  after: ServiceProjectCompareSide;
+  /** ოპციონალური წარწერები სლაიდერზე */
+  labelBefore: LocalizedText;
+  labelAfter: LocalizedText;
+};
+
 /** ერთი შესრულებული სამუშაო ამ მომსახურებაში */
 export type ServiceProject = {
   id: string;
   title: LocalizedText;
   body: LocalizedText;
   media: ServiceProjectMedia[];
+  compares: ServiceProjectCompare[];
 };
 
 export type ServiceSection = {
@@ -254,13 +270,6 @@ export function visibleServiceSections(sections: ServiceSection[]): ServiceSecti
   return sections.filter((s) => !s.hidden);
 }
 
-export function featuredServiceSections(sections: ServiceSection[]): ServiceSection[] {
-  const visible = visibleServiceSections(sections);
-  const marked = visible.filter((s) => s.featured);
-  if (marked.length > 0) return marked.slice(0, 3);
-  return visible.slice(0, 3);
-}
-
 let editKeySeq = 0;
 export function nextServiceEditKey(): string {
   editKeySeq += 1;
@@ -281,6 +290,17 @@ export function emptyServiceSection(): ServiceSection {
   };
 }
 
+function normalizeCompareSide(raw: unknown): ServiceProjectCompareSide | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as Partial<ServiceProjectCompareSide>;
+  const url = String(row.url || '').trim();
+  if (!url) return null;
+  return {
+    kind: row.kind === 'video' ? 'video' : 'image',
+    url,
+  };
+}
+
 function normalizeProjects(raw: unknown): ServiceProject[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 40).map((item, index) => {
@@ -296,6 +316,28 @@ function normalizeProjects(raw: unknown): ServiceProject[] {
         url,
       }];
     });
+    const comparesIn = Array.isArray(project.compares) ? project.compares : [];
+    const compares = comparesIn.slice(0, 10).flatMap((item, compareIndex) => {
+      const row = item && typeof item === 'object' ? (item as Partial<ServiceProjectCompare>) : {};
+      const before = normalizeCompareSide(row.before);
+      const after = normalizeCompareSide(row.after);
+      if (!before || !after) return [];
+      return [{
+        id: String(row.id || `compare-${index + 1}-${compareIndex + 1}`),
+        before,
+        after,
+        labelBefore: {
+          ka: String(row.labelBefore?.ka ?? ''),
+          en: String(row.labelBefore?.en ?? ''),
+          ru: String(row.labelBefore?.ru ?? ''),
+        },
+        labelAfter: {
+          ka: String(row.labelAfter?.ka ?? ''),
+          en: String(row.labelAfter?.en ?? ''),
+          ru: String(row.labelAfter?.ru ?? ''),
+        },
+      }];
+    });
     return {
       id: String(project.id || `project-${index + 1}`),
       title: {
@@ -309,6 +351,7 @@ function normalizeProjects(raw: unknown): ServiceProject[] {
         ru: String(project.body?.ru ?? ''),
       },
       media,
+      compares,
     };
   });
 }

@@ -109,11 +109,16 @@ function SiteMain({
   }
 
   if (propertyPage || servicePage) {
-    // áƒ˜áƒ’áƒ˜áƒ•áƒ” áƒ©áƒáƒ áƒ©áƒ áƒ áƒáƒª áƒ›áƒ—áƒáƒ•áƒáƒ áƒ˜áƒ¡ data-design-center + listings:
-    // áƒªáƒ”áƒœáƒ¢áƒ áƒ˜ (áƒ›áƒáƒ’. 1296) mx-auto, áƒ¨áƒ˜áƒ’áƒœáƒ˜áƒ— áƒ©áƒáƒ›áƒáƒœáƒáƒ—áƒ•áƒáƒšáƒ˜áƒ¡ áƒ¡áƒ˜áƒ’áƒáƒœáƒ” (1280) áƒ›áƒáƒ áƒªáƒ®áƒœáƒ˜áƒ“áƒáƒœ â€”
-    // áƒ›áƒáƒ áƒ¯áƒ•áƒ”áƒœáƒ áƒ™áƒ˜áƒ“áƒ” áƒ”áƒ›áƒ—áƒ®áƒ•áƒ”áƒ•áƒ áƒ°áƒáƒ£áƒ›áƒ˜áƒ¡ áƒ¥áƒáƒ áƒ“áƒ”áƒ‘áƒ¡ / KA-áƒ¡.
+    // იგივე ჩარჩო რაც მთავარის data-design-center + listings:
+    // ცენტრი (მაგ. 1296) mx-auto, შიგნით ჩამონათვალის სიგანე (1280) მარცხნიდან —
+    // მარჯვენა კიდე ემთხვევა ჰოუმის ქარდებს / KA-ს.
+    // მომსახურების გვერდზე ზედა padding უფრო მჭიდროა (ჰედერი → ნავი → პანელი).
     return (
-      <main className="relative z-0 w-full min-h-[50vh] flex-1 overflow-x-clip px-3 py-4 sm:px-0 sm:py-6">
+      <main
+        className={`relative z-0 w-full min-h-[50vh] flex-1 overflow-x-clip px-3 sm:px-0 ${
+          servicePage ? 'pt-2 pb-4 sm:pt-2.5 sm:pb-5' : 'py-4 sm:py-6'
+        }`}
+      >
         <div
           className="relative mx-auto w-full max-w-[var(--site-center-w)]"
           style={{ '--site-center-w': `${centerMaxPx}px` } as React.CSSProperties}

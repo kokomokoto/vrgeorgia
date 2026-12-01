@@ -153,6 +153,9 @@ export default function HomeClient({ initialListings = null }: HomeClientProps) 
   const quickW = homeDesign?.layout.quickRail.w ?? 200;
   const centerW = Math.max(mapW, typePanelW, listingsW);
   const designScale = useHomeDesignScale(centerW);
+  /** Fixed space between sort toolbar and property cards. */
+  const sortToCardsGapMdPx = 3;
+  const sortToCardsGapMobilePx = 3;
   const mapHScaled = scaleDesignPx(mapH, designScale, 180);
   const serviceSectionHidden = isRailSectionHiddenForMode(
     homeDesign?.layout.serviceRail,
@@ -610,12 +613,14 @@ export default function HomeClient({ initialListings = null }: HomeClientProps) 
 
               <Designable id="listings">
                 <div
-                  className="grid w-full gap-4 max-w-full md:max-w-[var(--listings-w)] md:min-h-[var(--listings-min-h)]"
+                  className="flex w-full flex-col max-w-full md:max-w-[var(--listings-w)] md:min-h-[var(--listings-min-h)]"
                   style={
                     {
                       width: '100%',
                       '--listings-w': `${listingsW}px`,
                       '--listings-min-h': `${scaleDesignPx(listingsMinH, designScale, 240)}px`,
+                      '--sort-cards-gap-md': `${sortToCardsGapMdPx}px`,
+                      '--sort-cards-gap-mobile': `${sortToCardsGapMobilePx}px`,
                     } as React.CSSProperties
                   }
                 >
@@ -704,7 +709,7 @@ export default function HomeClient({ initialListings = null }: HomeClientProps) 
           )}
 
           {!showSkeleton && !showEmptyResults && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-[var(--sort-cards-gap-mobile)] grid grid-cols-1 gap-4 sm:grid-cols-2 md:mt-[var(--sort-cards-gap-md)] lg:grid-cols-4">
               {properties.map((p, i) => (
                 <PropertyCard key={p._id} p={p} compactPhoto priority={i < 4} />
               ))}

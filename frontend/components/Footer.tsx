@@ -208,7 +208,10 @@ export function Footer() {
     const value = t(key);
     return !value || value === key ? fallback : value;
   };
-  const socials = configuredSiteSocials(design?.layout.socialLinks ?? EMPTY_SITE_SOCIAL_LINKS);
+  const socials = configuredSiteSocials(
+    design?.layout.socialLinks ?? EMPTY_SITE_SOCIAL_LINKS,
+    'profile'
+  );
 
   const contactLink =
     'flex items-center gap-3 rounded-2xl px-2 py-1.5 text-sm font-medium text-slate-100 no-underline transition hover:bg-white/[0.06]';

@@ -819,13 +819,13 @@ export function Header() {
   const brandFontSize = scaleDesignPx(
     headerLayout?.brandFontSize ?? DEFAULT_HEADER.brandFontSize,
     fontScale,
-    1
+    16
   );
-  const brandLogoSize = scaleDesignPx(resolveBrandLogoSize(headerLayout), fontScale, 1);
+  const brandLogoSize = scaleDesignPx(resolveBrandLogoSize(headerLayout), fontScale, 22);
   const navFontSize = scaleDesignPx(
     headerLayout?.navFontSize ?? DEFAULT_HEADER.navFontSize,
     fontScale,
-    1
+    13
   );
   const brandColor = headerLayout?.brandColor?.trim() || '';
   const navColor = headerLayout?.navColor?.trim() || '';
@@ -840,7 +840,8 @@ export function Header() {
   const itemStyle = (id: HeaderItemId) => {
     const base = resolveHeaderItemTextStyle(headerLayout, id);
     if (typeof base.fontSize === 'number') {
-      return { ...base, fontSize: scaleDesignPx(base.fontSize, fontScale, 1) };
+      const minPx = id === 'brand' || id === 'brandLogo' ? 16 : 13;
+      return { ...base, fontSize: scaleDesignPx(base.fontSize, fontScale, minPx) };
     }
     return base;
   };
@@ -874,24 +875,27 @@ export function Header() {
     return resolveHeaderItemPos(source, id);
   };
 
+  const brandLogoOpacity = clampOpacity(headerLayout?.itemStyles?.brandLogo?.opacity);
+  const showBrandLogo = designMode || brandLogoOpacity > 0.02;
+
   const freeNavItems = (
     <>
-      <HeaderFreeItem
-        itemId="brandLogo"
-        pos={pos('brandLogo')}
-        designMode={designMode}
-        selected={selectedHeaderItemId === 'brandLogo'}
-        drag={drag}
-        as="a"
-        href={localizeHref('/')}
-        onClick={handleBrandItemClick('brandLogo')}
-        className="inline-flex items-center justify-center leading-none"
-        style={{
-          opacity: clampOpacity(headerLayout?.itemStyles?.brandLogo?.opacity),
-        }}
-      >
-        <BrandLogo sizePx={brandLogoSize} />
-      </HeaderFreeItem>
+      {showBrandLogo ? (
+        <HeaderFreeItem
+          itemId="brandLogo"
+          pos={pos('brandLogo')}
+          designMode={designMode}
+          selected={selectedHeaderItemId === 'brandLogo'}
+          drag={drag}
+          as="a"
+          href={localizeHref('/')}
+          onClick={handleBrandItemClick('brandLogo')}
+          className="inline-flex items-center justify-center leading-none"
+          style={{ opacity: brandLogoOpacity }}
+        >
+          <BrandLogo sizePx={brandLogoSize} />
+        </HeaderFreeItem>
+      ) : null}
 
       <HeaderFreeItem
         itemId="brand"

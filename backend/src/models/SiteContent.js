@@ -45,12 +45,32 @@ const serviceProjectMediaSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const serviceCompareSideSchema = new mongoose.Schema(
+  {
+    kind: { type: String, enum: ['image', 'video'], default: 'image' },
+    url: { type: String, default: '', trim: true },
+  },
+  { _id: false }
+);
+
+const serviceProjectCompareSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    before: { type: serviceCompareSideSchema, default: () => ({}) },
+    after: { type: serviceCompareSideSchema, default: () => ({}) },
+    labelBefore: localizedStringSchema,
+    labelAfter: localizedStringSchema,
+  },
+  { _id: false }
+);
+
 const serviceProjectSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, trim: true },
     title: localizedStringSchema,
     body: localizedStringSchema,
     media: { type: [serviceProjectMediaSchema], default: [] },
+    compares: { type: [serviceProjectCompareSchema], default: [] },
   },
   { _id: false }
 );

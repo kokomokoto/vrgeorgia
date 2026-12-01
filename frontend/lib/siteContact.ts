@@ -36,7 +36,7 @@ function isProfileUrl(href: string): boolean {
 export function buildSameAs(configured?: SiteSocialLinks | null): string[] {
   const out = new Set<string>(SITE_SOCIAL_PROFILE_URLS);
   if (configured) {
-    for (const { href } of configuredSiteSocials(configured)) {
+    for (const { href } of configuredSiteSocials(configured, 'profile')) {
       if (isProfileUrl(href)) out.add(href);
     }
   }

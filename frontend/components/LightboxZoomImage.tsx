@@ -7,6 +7,8 @@ type LightboxZoomImageProps = {
   alt: string;
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
+  /** Fired when clicking letterbox/empty area around the photo (not the image itself). */
+  onBackgroundClick?: () => void;
 };
 
 const MIN_SCALE = 1;
@@ -32,6 +34,7 @@ export function LightboxZoomImage({
   alt,
   onSwipeLeft,
   onSwipeRight,
+  onBackgroundClick,
 }: LightboxZoomImageProps) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -45,13 +48,42 @@ export function LightboxZoomImage({
   const panRef = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
 
-  const applyTransform = useCallback((nextScale: number, nextX: number, nextY: number) => {
-    const s = clamp(nextScale, MIN_SCALE, MAX_SCALE);
-    transformRef.current = { scale: s, x: nextX, y: nextY };
-    setScale(s);
-    setOffset({ x: nextX, y: nextY });
+  /**
+   * Keep the zoomed bitmap inside the stage: when larger than the viewport,
+   * edges cannot be dragged past the container; when smaller, pan is locked.
+   */
+  const clampPan = useCallback((nextScale: number, nextX: number, nextY: number) => {
+    const container = containerRef.current;
+    const img = imgRef.current;
+    if (!container || !img) return { x: nextX, y: nextY };
+
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    // Layout size (pre-transform) — CSS scale is applied separately.
+    const iw = img.offsetWidth;
+    const ih = img.offsetHeight;
+    if (iw <= 0 || ih <= 0) return { x: nextX, y: nextY };
+
+    const maxX = Math.max(0, (iw * nextScale - cw) / 2);
+    const maxY = Math.max(0, (ih * nextScale - ch) / 2);
+    return {
+      x: clamp(nextX, -maxX, maxX),
+      y: clamp(nextY, -maxY, maxY),
+    };
   }, []);
+
+  const applyTransform = useCallback(
+    (nextScale: number, nextX: number, nextY: number) => {
+      const s = clamp(nextScale, MIN_SCALE, MAX_SCALE);
+      const pan = s <= 1.02 ? { x: 0, y: 0 } : clampPan(s, nextX, nextY);
+      transformRef.current = { scale: s, x: pan.x, y: pan.y };
+      setScale(s);
+      setOffset({ x: pan.x, y: pan.y });
+    },
+    [clampPan]
+  );
 
   const zoomAtPoint = useCallback(
     (clientX: number, clientY: number, zoomIn: boolean) => {
@@ -90,6 +122,19 @@ export function LightboxZoomImage({
     resetTransform();
   }, [src, resetTransform]);
 
+  // Re-clamp if the stage size changes while zoomed.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const { scale: s, x, y } = transformRef.current;
+      if (s <= 1.02) return;
+      applyTransform(s, x, y);
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [applyTransform]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -104,37 +149,34 @@ export function LightboxZoomImage({
     return () => container.removeEventListener('wheel', onWheel);
   }, [zoomAtPoint]);
 
-  const onTouchStart = useCallback(
-    (e: React.TouchEvent) => {
-      if (e.touches.length === 2) {
-        const distance = touchDistance(e.touches[0], e.touches[1]);
-        const { scale: s, x, y } = transformRef.current;
-        pinchRef.current = { distance, scale: s, x, y };
-        panRef.current = null;
-        swipeRef.current = null;
-        return;
-      }
+  const onTouchStart = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const distance = touchDistance(e.touches[0], e.touches[1]);
+      const { scale: s, x, y } = transformRef.current;
+      pinchRef.current = { distance, scale: s, x, y };
+      panRef.current = null;
+      swipeRef.current = null;
+      return;
+    }
 
-      if (e.touches.length !== 1) return;
-      const touch = e.touches[0];
-      const { scale: s } = transformRef.current;
+    if (e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const { scale: s } = transformRef.current;
 
-      if (s > 1.02) {
-        panRef.current = {
-          x: touch.clientX,
-          y: touch.clientY,
-          originX: transformRef.current.x,
-          originY: transformRef.current.y,
-        };
-        swipeRef.current = null;
-      } else {
-        swipeRef.current = { x: touch.clientX, y: touch.clientY };
-        panRef.current = null;
-      }
-      pinchRef.current = null;
-    },
-    []
-  );
+    if (s > 1.02) {
+      panRef.current = {
+        x: touch.clientX,
+        y: touch.clientY,
+        originX: transformRef.current.x,
+        originY: transformRef.current.y,
+      };
+      swipeRef.current = null;
+    } else {
+      swipeRef.current = { x: touch.clientX, y: touch.clientY };
+      panRef.current = null;
+    }
+    pinchRef.current = null;
+  }, []);
 
   const onTouchMove = useCallback(
     (e: React.TouchEvent) => {
@@ -176,6 +218,9 @@ export function LightboxZoomImage({
       const { scale: s } = transformRef.current;
       if (s <= 1.05) {
         applyTransform(1, 0, 0);
+      } else {
+        // Snap back inside bounds after a fling/gesture.
+        applyTransform(s, transformRef.current.x, transformRef.current.y);
       }
 
       if (s <= 1.02 && swipeRef.current) {
@@ -242,15 +287,37 @@ export function LightboxZoomImage({
   );
 
   const endMousePan = useCallback(() => {
+    if (panRef.current) {
+      const { scale: s, x, y } = transformRef.current;
+      applyTransform(s, x, y);
+    }
     panRef.current = null;
-  }, []);
+  }, [applyTransform]);
 
   return (
     <div
       ref={containerRef}
-      className={`flex h-full w-full touch-none items-center justify-center overflow-hidden ${
+      className={`relative flex h-full w-full touch-none items-center justify-center overflow-hidden ${
         scale > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
       }`}
+      onClick={(e) => {
+        // Empty letterbox around the bitmap → close (bubbles to dialog if handler absent).
+        if (e.target !== e.currentTarget) return;
+        if (transformRef.current.scale > 1.02) return;
+        if (onBackgroundClick) {
+          e.stopPropagation();
+          onBackgroundClick();
+        }
+      }}
+      onPointerUp={(e) => {
+        // Same as onClick for pointer devices that miss click after pan threshold.
+        if (!onBackgroundClick) return;
+        if (e.button !== 0) return;
+        if (transformRef.current.scale > 1.02) return;
+        if (e.target !== e.currentTarget) return;
+        e.stopPropagation();
+        onBackgroundClick();
+      }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
@@ -261,13 +328,19 @@ export function LightboxZoomImage({
       onMouseLeave={endMousePan}
     >
       <img
+        ref={imgRef}
         src={src}
         alt={alt}
         draggable={false}
-        className="h-full w-full max-h-full max-w-full select-none object-contain transition-transform duration-75"
+        // Shrink to the visible bitmap so side/letterbox clicks hit the container (close).
+        className="h-auto max-h-full w-auto max-w-full select-none object-contain will-change-transform"
         style={{
           transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
           transformOrigin: 'center center',
+        }}
+        onClick={(e) => {
+          // Keep zoom/pan gestures on the image; only letterbox closes.
+          e.stopPropagation();
         }}
       />
     </div>

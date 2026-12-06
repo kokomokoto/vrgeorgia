@@ -31,7 +31,8 @@ function isProductionAppHostname(hostname: string): boolean {
     isProductionSiteHostname(hostname) ||
     hostname === 'vrgeorgia-frontend.onrender.com' ||
     hostname === 'vrgeorgia.onrender.com' ||
-    hostname === 'vrgeorgia-web.onrender.com'
+    hostname === 'vrgeorgia-web.onrender.com' ||
+    hostname.endsWith('.vercel.app')
   );
 }
 

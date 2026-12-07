@@ -120,6 +120,15 @@ Agent report values: `pass` | `fail` | `skipped`.
 
 ---
 
+## REG-012 — Lightbox open contain-fit (hit height or width)
+
+- **Symptom:** Newly opened gallery photo stays small (natural size) with empty letterbox on all sides; only after zoom does it reach a viewport edge
+- **Verify:** On `/property/...` open the photo lightbox (not zoomed). Portrait must touch top+bottom of the image stage; landscape must touch top+bottom **or** left+right. Measure: img edge flush with stage (gap ≈ 0 on at least one axis).
+- **Pass:** On open at scale 1, photo contain-fits the stage (may upscale past natural pixels); letterbox only on the unused axis
+- **Guard:** Do not rely on `max-width`/`max-height` alone (they do not upscale). Keep `LightboxZoomImage` `fitSize` contain math; do not clear fit to null on src change in a way that flashes natural size
+
+---
+
 ## After checks
 
 ```text

@@ -2,6 +2,12 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Lightbox open stayed undersized (REG-012)
+
+- **Seen:** Opening a property gallery photo left it small in the center; zooming made it reach height/width bounds
+- **Cause:** `max-width`/`max-height` + `object-contain` only shrink — they never upscale below the stage
+- **Fix / Guard:** `LightboxZoomImage` computes `fitSize` (contain upscale/downscale) on load/resize; avoid nulling fit on src change
+
 ## 2026-12 — Daily OOM on Render with low traffic (REG-011)
 
 - **Seen:** `vrgeorgia-frontend exceeded its memory limit` several times a day; idle memory ~90% of 512 MB

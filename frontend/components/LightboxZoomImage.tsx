@@ -38,6 +38,8 @@ export function LightboxZoomImage({
 }: LightboxZoomImageProps) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  /** Layout size that fills the stage (contain) — may be larger than natural pixels. */
+  const [fitSize, setFitSize] = useState<{ w: number; h: number } | null>(null);
   const transformRef = useRef({ scale: 1, x: 0, y: 0 });
   const pinchRef = useRef<{
     distance: number;
@@ -49,6 +51,24 @@ export function LightboxZoomImage({
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+
+  const updateFitSize = useCallback(() => {
+    const container = containerRef.current;
+    const img = imgRef.current;
+    if (!container || !img) return;
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (nw <= 0 || nh <= 0) return;
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+    // Upscale or downscale so the bitmap always touches at least one stage edge.
+    const s = Math.min(cw / nw, ch / nh);
+    const next = { w: Math.max(1, Math.round(nw * s)), h: Math.max(1, Math.round(nh * s)) };
+    setFitSize((prev) =>
+      prev && prev.w === next.w && prev.h === next.h ? prev : next
+    );
+  }, []);
 
   /**
    * Keep the zoomed bitmap inside the stage: when larger than the viewport,
@@ -120,20 +140,30 @@ export function LightboxZoomImage({
 
   useEffect(() => {
     resetTransform();
-  }, [src, resetTransform]);
+    // Recompute immediately — do not clear fitSize to null (avoids a frame at natural/tiny size).
+    updateFitSize();
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth > 0) {
+      updateFitSize();
+    } else if (img && typeof img.decode === 'function') {
+      void img.decode().then(updateFitSize).catch(() => updateFitSize());
+    }
+  }, [src, resetTransform, updateFitSize]);
 
-  // Re-clamp if the stage size changes while zoomed.
+  // Fit layout size to stage on load/resize; re-clamp pan when zoomed.
   useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
+      updateFitSize();
       const { scale: s, x, y } = transformRef.current;
       if (s <= 1.02) return;
       applyTransform(s, x, y);
     });
     ro.observe(container);
+    updateFitSize();
     return () => ro.disconnect();
-  }, [applyTransform]);
+  }, [applyTransform, updateFitSize, src]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -332,12 +362,15 @@ export function LightboxZoomImage({
         src={src}
         alt={alt}
         draggable={false}
-        // Shrink to the visible bitmap so side/letterbox clicks hit the container (close).
-        className="h-auto max-h-full w-auto max-w-full select-none object-contain will-change-transform"
+        // Sized to contain-fit the stage (may upscale). Letterbox stays outside the img box.
+        className="max-h-full max-w-full select-none object-contain will-change-transform"
         style={{
+          width: fitSize ? `${fitSize.w}px` : 'auto',
+          height: fitSize ? `${fitSize.h}px` : 'auto',
           transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
           transformOrigin: 'center center',
         }}
+        onLoad={updateFitSize}
         onClick={(e) => {
           // Keep zoom/pan gestures on the image; only letterbox closes.
           e.stopPropagation();

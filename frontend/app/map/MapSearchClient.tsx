@@ -200,6 +200,13 @@ export default function MapSearchClient() {
     router.replace(href, { scroll: false });
   }, [filters, sortBy, mounted, localizeHref, router]);
 
+  // URL sync re-parses the same filters into a new object; keying on the serialized
+  // query keeps that round-trip from downloading the 5000-item set a second time.
+  const mainQueryKey = React.useMemo(
+    () => JSON.stringify(filtersToPropertyQuery(filters, sortBy, i18n.language)),
+    [filters, sortBy, i18n.language]
+  );
+
   React.useEffect(() => {
     let alive = true;
     const timer = window.setTimeout(() => {
@@ -209,6 +216,7 @@ export default function MapSearchClient() {
         ...filtersToPropertyQuery(filters, sortBy, i18n.language),
         page: 1,
         limit: 5000,
+        view: 'map',
       })
         .then((r) => {
           if (!alive) return;
@@ -232,20 +240,33 @@ export default function MapSearchClient() {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [filters, sortBy, i18n.language]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mainQueryKey]);
 
   const rangeSourceKey = React.useMemo(
     () => JSON.stringify(omitPriceAreaFilters(filters)),
     [filters]
   );
 
+  const hasPriceAreaFilter = Boolean(
+    filters.minPrice || filters.maxPrice || filters.minSqm || filters.maxSqm
+  );
+
+  // Without a price/area filter the range source is exactly the main result set,
+  // so reuse it instead of downloading the same 5000 listings a second time.
   React.useEffect(() => {
+    if (!hasPriceAreaFilter && !loading) setRangeProperties(properties);
+  }, [hasPriceAreaFilter, loading, properties]);
+
+  React.useEffect(() => {
+    if (!hasPriceAreaFilter) return;
     let alive = true;
     const rangeFilters = omitPriceAreaFilters(filters);
     listProperties({
       ...filtersToPropertyQuery(rangeFilters, 'date_desc', i18n.language),
       page: 1,
       limit: 5000,
+      view: 'map',
     })
       .then((r) => {
         if (alive) setRangeProperties(r.properties);
@@ -256,6 +277,9 @@ export default function MapSearchClient() {
     return () => {
       alive = false;
     };
+    // Only the non-price/area filters change the range source; adding a price
+    // filter keeps the already-loaded full set.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rangeSourceKey, i18n.language]);
 
   const [filtersCollapsed, setFiltersCollapsed] = React.useState(false);

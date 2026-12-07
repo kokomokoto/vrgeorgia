@@ -2,6 +2,12 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Daily OOM on Render with low traffic (REG-011)
+
+- **Seen:** `vrgeorgia-frontend exceeded its memory limit` several times a day; idle memory ~90% of 512 MB
+- **Cause:** Every map visit downloaded the full 5000-item list twice (main + price/area range) uncached; property pages ran sharp watermarking per photo per visitor; `/api/media/raw` buffered whole panoramas; Next in-memory ISR cache on a 512 MB instance
+- **Fix / Guard:** 30 s single-flight public micro-cache with write invalidation; `view=map` slim payload; range list reused when no price/area filter; watermark copies stored once in R2 and redirected; streamed raw media; `cacheMaxMemorySize: 0` off Vercel
+
 ## 2026-12 — Vercel frontend blocked 3D tour iframe (REG-010)
 
 - **Seen:** `vhome-mocha.vercel.app` listing 3D Tour stayed blank; API `/v/{id}` opened directly

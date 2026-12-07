@@ -107,6 +107,19 @@ Agent report values: `pass` | `fail` | `skipped`.
 
 ---
 
+## REG-011 — Low-traffic OOM: public cache, map payload, watermark copies
+
+- **Symptom:** Render "exceeded its memory limit" / site freezes daily with < 200 visitors
+- **Verify:**
+  - Two identical anonymous `GET /api/properties?...&view=map` → second has `X-Cache: HIT`; with `Authorization` there is no `X-Cache`
+  - `GET /api/health` shows `memoryMb` and `publicCache` (entries/bytes bounded)
+  - `/map` initial load makes **one** `/api/properties` request (no second range fetch without a price/area filter)
+  - Second `GET /api/media/watermarked?url=...` → `302` to `media.vhome.ge/vrgeorgia/wm/v1/...`
+- **Pass:** All four hold; property photos and 360 still load (REG-002, REG-003)
+- **Guard:** Do not drop `view: 'map'` from map fetches; do not watermark per request with sharp; do not buffer `/api/media/raw`; do not cache responses for requests with `Authorization`
+
+---
+
 ## After checks
 
 ```text

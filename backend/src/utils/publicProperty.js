@@ -72,4 +72,27 @@ export function toPublicPropertyList(properties, opts = {}) {
   return (properties || []).map((p) => toPublicProperty(p, { ...opts, view: 'list' }));
 }
 
+/** Fields the map (markers + side list + popup card) never renders. */
+const MAP_VIEW_STRIP = Object.freeze(['desc', 'amenities', 'mediaLinks']);
+/** Card carousel shows at most 8 dots; more photo URLs are dead weight on a 5000-item map. */
+export const MAP_VIEW_MAX_PHOTOS = 8;
+
+/**
+ * Slims an already-public list item for `?view=map`. When photos are truncated
+ * the main photo is moved to index 0 so `mainPhoto` stays valid.
+ * @param {object} item output of toPublicProperty(..., { view: 'list' })
+ */
+export function slimForMapView(item) {
+  if (!item || typeof item !== 'object') return item;
+  const out = { ...item };
+  for (const key of MAP_VIEW_STRIP) delete out[key];
+  const photos = Array.isArray(out.photos) ? out.photos : [];
+  if (photos.length > MAP_VIEW_MAX_PHOTOS) {
+    const main = Math.min(Math.max(0, Math.trunc(Number(out.mainPhoto) || 0)), photos.length - 1);
+    out.photos = [photos[main], ...photos.filter((_, i) => i !== main)].slice(0, MAP_VIEW_MAX_PHOTOS);
+    out.mainPhoto = 0;
+  }
+  return out;
+}
+
 export { INTERNAL_FIELDS as PUBLIC_PROPERTY_INTERNAL_FIELDS };

@@ -1,0 +1,110 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import { MAP_VIEW_MAX_PHOTOS, slimForMapView } from '../src/utils/publicProperty.js';
+import {
+  WATERMARK_DISPLAY_MAX_DIMENSION,
+  applyTextWatermark,
+  watermarkOutputSize,
+} from '../src/services/watermarkMedia.js';
+import { createLimiter, variantKeyForSource } from '../src/services/watermarkVariants.js';
+
+describe('slimForMapView', () => {
+  test('strips heavy fields and keeps the rest', () => {
+    const out = slimForMapView({ _id: '1', title: 't', desc: 'long', amenities: ['a'], mediaLinks: [], price: 5 });
+    assert.deepEqual(out, { _id: '1', title: 't', price: 5 });
+  });
+
+  test('caps photos and moves the main photo first', () => {
+    const photos = Array.from({ length: 15 }, (_, i) => `p${i}`);
+    const out = slimForMapView({ photos, mainPhoto: 11 });
+    assert.equal(out.photos.length, MAP_VIEW_MAX_PHOTOS);
+    assert.equal(out.photos[0], 'p11');
+    assert.equal(out.mainPhoto, 0);
+    assert.ok(!out.photos.slice(1).includes('p11'));
+  });
+
+  test('leaves short photo lists untouched', () => {
+    const out = slimForMapView({ photos: ['a', 'b'], mainPhoto: 1 });
+    assert.deepEqual(out.photos, ['a', 'b']);
+    assert.equal(out.mainPhoto, 1);
+  });
+
+  test('passes through non-objects', () => {
+    assert.equal(slimForMapView(null), null);
+  });
+});
+
+describe('watermarkOutputSize', () => {
+  test('scales the long side down', () => {
+    assert.deepEqual(watermarkOutputSize({ width: 4000, height: 3000 }, 1920), {
+      width: 1920,
+      height: 1440,
+      resized: true,
+    });
+  });
+
+  test('swaps axes for rotated EXIF orientation', () => {
+    const s = watermarkOutputSize({ width: 4000, height: 3000, orientation: 6 }, 1920);
+    assert.equal(s.width, 1440);
+    assert.equal(s.height, 1920);
+  });
+
+  test('does not upscale', () => {
+    const s = watermarkOutputSize({ width: 800, height: 600 }, 1920);
+    assert.equal(s.width, 800);
+    assert.equal(s.resized, false);
+  });
+});
+
+describe('applyTextWatermark', () => {
+  test('display variant is resized to the max dimension', async () => {
+    const input = await sharp({
+      create: { width: 3000, height: 2000, channels: 3, background: '#88aacc' },
+    })
+      .jpeg()
+      .toBuffer();
+    const out = await applyTextWatermark(input, { maxDimension: WATERMARK_DISPLAY_MAX_DIMENSION });
+    const meta = await sharp(out).metadata();
+    assert.equal(meta.format, 'jpeg');
+    assert.equal(meta.width, 1920);
+    assert.equal(meta.height, 1280);
+  });
+});
+
+describe('createLimiter', () => {
+  test('never runs more than max tasks at once and keeps results', async () => {
+    const limit = createLimiter(2);
+    let active = 0;
+    let peak = 0;
+    const results = await Promise.all(
+      [1, 2, 3, 4, 5].map((n) =>
+        limit(async () => {
+          active += 1;
+          peak = Math.max(peak, active);
+          await new Promise((r) => setTimeout(r, 15));
+          active -= 1;
+          return n * 2;
+        })
+      )
+    );
+    assert.equal(peak, 2);
+    assert.deepEqual(results, [2, 4, 6, 8, 10]);
+  });
+
+  test('a failing task does not block the queue', async () => {
+    const limit = createLimiter(1);
+    await assert.rejects(limit(async () => { throw new Error('x'); }), /x/);
+    assert.equal(await limit(async () => 'ok'), 'ok');
+  });
+});
+
+describe('variantKeyForSource', () => {
+  test('is stable and ignores query strings', () => {
+    const a = variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/a.jpg');
+    const b = variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/a.jpg?w=1');
+    assert.equal(a, b);
+    assert.match(a, /^vrgeorgia\/wm\/v1\/[0-9a-f]{40}\.jpg$/);
+    assert.notEqual(a, variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/b.jpg'));
+  });
+});

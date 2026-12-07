@@ -30,6 +30,9 @@ const nextConfig = {
   // Render-ზე standalone + საკუთარი Node სერვერი.
   // Vercel-ზე Vercel თავად ჰოსტავს Next.js-ს — standalone იქ არ გვინდა.
   ...(process.env.VERCEL ? {} : { output: 'standalone' }),
+  // Self-hosted (512 MB instance): keep ISR / fetch cache on disk only — the default
+  // 50 MB in-memory LRU sits on top of the heap and never shrinks.
+  ...(process.env.VERCEL ? {} : { cacheMaxMemorySize: 0 }),
   // სურათების დომენი
   images: {
     remotePatterns: [

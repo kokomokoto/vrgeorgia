@@ -11,7 +11,8 @@
     "build:tour-ui": "npm install --include=dev --prefix ../tour-builder && npm run build --prefix ../tour-builder",
     "build": "npm run build:tour-ui",
     "start": "node --import ./src/env-bootstrap.js src/server.js",
-    "seed": "node --import ./src/env-bootstrap.js src/seed.js"
+    "seed": "node --import ./src/env-bootstrap.js src/seed.js",
+    "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",

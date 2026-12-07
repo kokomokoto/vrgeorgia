@@ -50,7 +50,7 @@ function keyFromPublicUrl(url) {
 
 /**
  * @param {Buffer} buffer
- * @param {{ folder?: string, contentType?: string, ext?: string, key?: string }} [opts]
+ * @param {{ folder?: string, contentType?: string, ext?: string, key?: string, cacheControl?: string }} [opts]
  * @returns {Promise<string>} public HTTPS URL
  */
 export async function uploadBufferToR2(buffer, opts = {}) {
@@ -63,9 +63,9 @@ export async function uploadBufferToR2(buffer, opts = {}) {
       Key: key,
       Body: buffer,
       ContentType: opts.contentType || 'image/jpeg',
-      CacheControl: opts.key
-        ? 'public, max-age=86400'
-        : 'public, max-age=31536000, immutable',
+      CacheControl:
+        opts.cacheControl ||
+        (opts.key ? 'public, max-age=86400' : 'public, max-age=31536000, immutable'),
     })
   );
   return `${publicBase()}/${key}`;

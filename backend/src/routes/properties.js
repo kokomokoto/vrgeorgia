@@ -45,7 +45,7 @@ import {
   mergePatchIntoDraft,
   propertyForEdit,
 } from '../services/propertyEditDraft.js';
-import { toPublicProperty } from '../utils/publicProperty.js';
+import { slimForMapView, toPublicProperty } from '../utils/publicProperty.js';
 
 const router = express.Router();
 
@@ -852,6 +852,7 @@ router.get(
     query('page').optional({ values: 'falsy' }).isInt({ min: 1 }),
     query('limit').optional({ values: 'falsy' }).isInt({ min: 1, max: 5000 }),
     query('includeTypeCounts').optional({ values: 'falsy' }).isIn(['true', '1']),
+    query('view').optional({ values: 'falsy' }).isIn(['map']),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -1102,9 +1103,11 @@ router.get(
     await fillMissingTranslationsForResponse(properties, lang);
     scheduleListTranslations(properties, lang);
 
+    const mapView = req.query.view === 'map';
     const translated = properties.map((p) => {
       const urlKey = buildPropertyUrlKey(p);
-      return toPublicProperty({ ...applyTranslation(p, lang), urlKey }, { view: 'list' });
+      const item = toPublicProperty({ ...applyTranslation(p, lang), urlKey }, { view: 'list' });
+      return mapView ? slimForMapView(item) : item;
     });
     if (viewer.isAdmin) await attachUploaderNames(properties, translated);
 

@@ -22,6 +22,11 @@ import tourEmbedRoutes from './routes/tourEmbed.js';
 import mediaRoutes from './routes/media.js';
 import { attachTourUi } from './tourUiServer.js';
 import {
+  getPublicCacheStats,
+  invalidatePublicCacheOnWrite,
+  publicMicroCache,
+} from './middleware/publicCache.js';
+import {
   attachProductionTourProxy,
   shouldUseProductionTourProxy,
 } from './tourProductionProxy.js';
@@ -201,10 +206,15 @@ app.use('/uploads', express.static(uploadsDir, {
 
 app.get('/api/health', (_req, res) => {
   const dbReady = mongoose.connection.readyState === 1;
+  const mem = process.memoryUsage();
+  const toMb = (n) => Math.round(n / 1024 / 1024);
+  res.set('Cache-Control', 'no-store');
   res.status(dbReady ? 200 : 503).json({
     ok: dbReady,
     env: NODE_ENV,
     db: dbReady ? 'connected' : 'disconnected',
+    memoryMb: { rss: toMb(mem.rss), heapUsed: toMb(mem.heapUsed), external: toMb(mem.external) },
+    publicCache: getPublicCacheStats(),
   });
 });
 
@@ -226,6 +236,22 @@ app.use('/api/auth/register', authLimiter);
 app.post('/api/properties', uploadLimiter);
 app.post('/api/properties/:id/photos', uploadLimiter);
 app.use('/api', apiLimiter);
+
+// Public read cache: anonymous visitors share one DB query per 30s per query shape.
+app.use(invalidatePublicCacheOnWrite);
+app.get(
+  [
+    '/api/properties',
+    '/api/properties/stats',
+    '/api/agents',
+    '/api/content/branding',
+    '/api/content/home-design',
+    '/api/content/faq',
+    '/api/content/about',
+    '/api/content/services',
+  ],
+  publicMicroCache()
+);
 
 // Embed tour link handoff — always local (not proxied to production in dev)
 app.use('/api', tourEmbedRoutes);

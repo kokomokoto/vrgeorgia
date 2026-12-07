@@ -377,6 +377,7 @@ export default function HomeClient({ initialListings = null }: HomeClientProps) 
         ...filtersToPropertyQuery(filters, sortBy, i18n.language),
         page: 1,
         limit: MAP_FETCH_LIMIT,
+        view: 'map',
       })
         .then((mapRes) => {
           if (!alive) return;

@@ -98,6 +98,15 @@ Agent report values: `pass` | `fail` | `skipped`.
 
 ---
 
+## REG-010 — 3D tour iframe allowed on Vercel frontend
+
+- **Symptom:** Property 3D Tour is blank/blocked on `*.vercel.app`; direct `/v/{id}` on the API still loads
+- **Verify:** Open a 3D listing on the Vercel frontend; iframe must show the tour. Check `/v/{id}` CSP `frame-ancestors` includes the Vercel host
+- **Pass:** Tour renders inside the listing iframe; CSP allows `https://*.vercel.app`
+- **Guard:** After tour-builder `next.config` CSP change, rebuild tour UI (`backend` `npm run build`) before judging the live header
+
+---
+
 ## After checks
 
 ```text

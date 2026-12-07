@@ -2,6 +2,12 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Vercel frontend blocked 3D tour iframe (REG-010)
+
+- **Seen:** `vhome-mocha.vercel.app` listing 3D Tour stayed blank; API `/v/{id}` opened directly
+- **Cause:** Tour CSP `frame-ancestors` listed vhome.ge / Render frontend, not Vercel hosts
+- **Fix / Guard:** Allow Vercel hosts in tour-builder CSP; rebuild tour UI so Next headers update
+
 ## 2026-11 — Edit draft auto-saved photo deletes (REG-004)
 
 - **Seen:** Edit delete photos without Save; reopen (even other PC) still showed deletes; public page unchanged

@@ -25,14 +25,14 @@ const nextConfig = {
     '*.loca.lt',
   ],
   transpilePackages: ['@photo-sphere-viewer/core'],
-  // Production-ზე standalone output Render.com-ისთვის.
-  // Root package-lock.json must not become the tracing root: that nests
-  // server.js under .next/standalone/frontend and Render cannot start it.
-  output: 'standalone',
+  // Keep tracing inside frontend so the repo-root lockfile cannot nest server.js.
   outputFileTracingRoot: path.join(__dirname),
+  // Render-ზე standalone + საკუთარი Node სერვერი.
+  // Vercel-ზე Vercel თავად ჰოსტავს Next.js-ს — standalone იქ არ გვინდა.
+  ...(process.env.VERCEL ? {} : { output: 'standalone' }),
   // Self-hosted (512 MB instance): keep ISR / fetch cache on disk only — the default
   // 50 MB in-memory LRU sits on top of the heap and never shrinks.
-  cacheMaxMemorySize: 0,
+  ...(process.env.VERCEL ? {} : { cacheMaxMemorySize: 0 }),
   // სურათების დომენი
   images: {
     remotePatterns: [

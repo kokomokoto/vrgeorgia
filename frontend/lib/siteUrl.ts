@@ -36,7 +36,10 @@ export function isNoIndexHost(host?: string): boolean {
     h === 'staging.vrgeorgia.ge' ||
     h.endsWith('.onrender.com') ||
     h.includes('onrender.com') ||
+    h.endsWith('.vercel.app') ||
     (h.endsWith('.vrgeorgia.ge') && h !== 'vrgeorgia.ge' && h !== 'www.vrgeorgia.ge') ||
+    process.env.VERCEL_ENV === 'preview' ||
+    process.env.VERCEL_ENV === 'development' ||
     process.env.NEXT_PUBLIC_NOINDEX === '1' ||
     process.env.NEXT_PUBLIC_NOINDEX === 'true'
   );

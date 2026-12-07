@@ -16,7 +16,8 @@ export function isProductionHostname(host: string): boolean {
     host.endsWith('.vrgeorgia.ge') ||
     host === 'vhome.ge' ||
     host.endsWith('.vhome.ge') ||
-    host.endsWith('.onrender.com')
+    host.endsWith('.onrender.com') ||
+    host.endsWith('.vercel.app')
   );
 }
 

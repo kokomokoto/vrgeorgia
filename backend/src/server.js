@@ -71,6 +71,7 @@ const defaultProdOrigins = [
   'https://vrgeorgia.onrender.com',
   'https://vrgeorgia-frontend.onrender.com',
   'https://vrgeorgia-tour-builder.onrender.com',
+  'https://vhome-mocha.vercel.app',
   // ლოკალური frontend → production API (Design Mode სინქი)
   'http://localhost:3000',
   'http://127.0.0.1:3000',

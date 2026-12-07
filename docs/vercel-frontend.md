@@ -1,8 +1,6 @@
 # Vhome frontend on Vercel
 
-This branch prepares the Next.js frontend to run on Vercel while the API and tour builder stay on Render.
-
-Do not switch `vhome.ge` DNS until the Vercel preview URL loads home, map, a listing, login, and admin.
+The Next.js frontend runs on Vercel (project `vhome`, region `fra1`, production branch `master`). The API and tour builder stay on Render.
 
 ## Why the Render frontend died
 
@@ -35,14 +33,31 @@ NEXT_PUBLIC_GA_ID=
    - language switch (`/en`, `/ru`)
    - a 3D tour iframe (tour UI still on `vrgeorgia-api.onrender.com`)
 
-## Cloudflare cutover (later)
+## Cloudflare cutover (done 2026-12-07)
 
-Keep Render frontend running until Vercel is verified.
+Vercel domains: `vhome.ge` serves Production; `www.vhome.ge`, `vrgeorgia.ge` and `www.vrgeorgia.ge` are 308 redirects to `vhome.ge` (path and query kept).
 
-- Point `vhome.ge` (and `www`) to Vercel.
-- Leave `vrgeorgia-api.onrender.com` as the API / tour host.
-- Before testing the preview, add the `https://<project>.vercel.app` origin to Render `vrgeorgia-api` `ALLOWED_ORIGINS`. Login and other credentialed API calls fail without it. After `vhome.ge` points at Vercel, the existing `https://vhome.ge` origin is enough.
-- After cutover, stop or downsize the Render frontend service.
+Cloudflare DNS, all **DNS only** (grey cloud). Vercel issues the certificates; proxying breaks issuance:
+
+| Zone | Name | Type | Target |
+|------|------|------|--------|
+| vhome.ge | `@` | CNAME | `ec717fd1774c0034.vercel-dns-017.com` |
+| vhome.ge | `www` | CNAME | `ec717fd1774c0034.vercel-dns-017.com` |
+| vrgeorgia.ge | `@` | CNAME | `ec717fd1774c0034.vercel-dns-017.com` |
+| vrgeorgia.ge | `www` | CNAME | `ec717fd1774c0034.vercel-dns-017.com` |
+
+Do not touch `media.vhome.ge` (R2), `share.vhome.ge` (Tunnel), MX or TXT records.
+
+The Render service `vrgeorgia-frontend` is **suspended**, not deleted, and keeps its custom domains.
+
+### Rollback
+
+1. Render → `vrgeorgia-frontend` → Resume, wait for Live.
+2. Cloudflare: set the four records above back to CNAME `vrgeorgia-frontend.onrender.com`, Proxied.
+
+### New preview hosts
+
+Add the `https://<project>.vercel.app` origin to Render `vrgeorgia-api` `ALLOWED_ORIGINS` before testing a new preview host; credentialed API calls fail without it.
 
 ## What stays on Render
 

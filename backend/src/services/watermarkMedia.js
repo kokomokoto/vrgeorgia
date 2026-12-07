@@ -3,16 +3,44 @@
  */
 import sharp from 'sharp';
 
+// libvips keeps decoded images in an operation cache that a shared API instance
+// never gets back; one worker thread per image matches the single-CPU instance.
+sharp.cache(false);
+sharp.concurrency(1);
+
+/** Display variants never need more than this on the long side (gallery + lightbox). */
+export const WATERMARK_DISPLAY_MAX_DIMENSION = 1920;
+
+/**
+ * Output size after EXIF rotation and optional downscale.
+ * @param {{ width?: number, height?: number, orientation?: number }} meta
+ * @param {number} [maxDimension]
+ */
+export function watermarkOutputSize(meta, maxDimension) {
+  let width = meta.width || 1600;
+  let height = meta.height || 1200;
+  if ((meta.orientation || 1) >= 5) [width, height] = [height, width];
+  const longSide = Math.max(width, height);
+  if (maxDimension && longSide > maxDimension) {
+    const scale = maxDimension / longSide;
+    return {
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+      resized: true,
+    };
+  }
+  return { width, height, resized: false };
+}
+
 /**
  * @param {Buffer} input
- * @param {{ label?: string }} [opts]
+ * @param {{ label?: string, maxDimension?: number }} [opts]
  * @returns {Promise<Buffer>}
  */
 export async function applyTextWatermark(input, opts = {}) {
   const label = opts.label || 'vhome.ge';
   const meta = await sharp(input, { failOn: 'none' }).metadata();
-  const width = meta.width || 1600;
-  const height = meta.height || 1200;
+  const { width, height, resized } = watermarkOutputSize(meta, opts.maxDimension);
   const fontSize = Math.max(22, Math.round(Math.min(width, height) * 0.035));
   const padX = Math.round(fontSize * 0.55);
   const padY = Math.round(fontSize * 0.45);
@@ -34,9 +62,10 @@ export async function applyTextWatermark(input, opts = {}) {
       >${safe}</text>
     </svg>
   `;
-  return sharp(input, { failOn: 'none' })
-    .rotate()
+  let pipeline = sharp(input, { failOn: 'none' }).rotate();
+  if (resized) pipeline = pipeline.resize(width, height, { fit: 'fill' });
+  return pipeline
     .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
-    .jpeg({ quality: 88, mozjpeg: true })
+    .jpeg({ quality: 85, mozjpeg: true })
     .toBuffer();
 }

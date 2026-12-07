@@ -317,6 +317,8 @@ export type PropertyQuery = {
   page?: number;
   limit?: number;
   includeTypeCounts?: boolean | string;
+  /** `map`: slim payload for markers / map side list (no description, ≤8 photos). */
+  view?: 'map';
   brokerListingMode?: string;
   /** ადმინის პროფილი / სია: მხოლოდ აპინული (`1`/`true`) ან არააპინული */
   pinned?: string | boolean;

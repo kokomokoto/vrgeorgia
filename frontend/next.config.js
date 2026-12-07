@@ -30,6 +30,9 @@ const nextConfig = {
   // server.js under .next/standalone/frontend and Render cannot start it.
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname),
+  // Self-hosted (512 MB instance): keep ISR / fetch cache on disk only — the default
+  // 50 MB in-memory LRU sits on top of the heap and never shrinks.
+  cacheMaxMemorySize: 0,
   // სურათების დომენი
   images: {
     remotePatterns: [

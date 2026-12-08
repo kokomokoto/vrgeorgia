@@ -26,11 +26,17 @@ Short log of issues that already bit us. Newest first.
 - **Cause:** `updateProperty(..., { draft: true })` on every photo delete/reorder; `for-edit` overlaid `editDraft`
 - **Fix:** Local-only photo mutations until Save; discard draft on edit page load; staged uploads discarded if unsaved
 
+## 2026-12 — R2 CORS on media.vhome.ge (REG-003)
+
+- **Seen:** `/api/media/raw` proxied every 360° through Render → Hobby bandwidth burn
+- **Cause:** Bucket had no CORS; resolvers forced proxy for `media.vhome.ge`
+- **Fix:** R2 CORS Policy (GET/HEAD for vhome/vrgeorgia/tour/local origins); frontend + tour-builder prefer direct R2 URLs, proxy as fallback
+
 ## 2026-11 — Tour / panorama CORS on R2 (REG-003)
 
 - **Seen:** Panorama cannot be loaded after Cloudinary → R2
 - **Cause:** `media.vhome.ge` without CORS for WebGL/PSV
-- **Fix:** Proxy via `/api/media/raw` in tour-builder + frontend panorama URL resolution
+- **Fix:** Proxy via `/api/media/raw` in tour-builder + frontend panorama URL resolution (superseded 2026-12 by bucket CORS + direct URLs)
 
 ## 2026-11 — Copy link only for link-only modes (REG-005)
 

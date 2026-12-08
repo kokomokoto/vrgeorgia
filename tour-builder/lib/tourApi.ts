@@ -51,39 +51,22 @@ export function tourFetch(apiPath: string, init?: RequestInit): Promise<Response
 }
 
 /**
- * R2 public host (media.vhome.ge) has no CORS — Photo Sphere / WebGL needs
- * same-origin `/api/media/raw` (or API host) proxy.
+ * Optional `/api/media/raw` proxy if direct R2 CORS fails (kept for emergency use).
  */
-function needsPanoramaCorsProxy(absoluteUrl: string): boolean {
-  const r2Base = (process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL || "").replace(
-    /\/$/,
-    ""
-  );
-  if (r2Base && absoluteUrl.startsWith(r2Base)) return true;
-  try {
-    const host = new URL(absoluteUrl).hostname.toLowerCase();
-    if (host === "media.vhome.ge") return true;
-    if (host.endsWith(".r2.dev")) return true;
-  } catch {
-    /* ignore */
-  }
-  return false;
+export function panoramaProxyUrl(absoluteUrl: string): string {
+  if (!absoluteUrl || absoluteUrl.includes("/api/media/raw?")) return absoluteUrl;
+  const q = new URLSearchParams({ url: absoluteUrl });
+  return tourApiUrl(`/api/media/raw?${q.toString()}`);
 }
 
-/** ძველი relative `/api/uploads/...` ან სრული URL — viewer-ისთვის */
+/** ძველი relative `/api/uploads/...` ან სრული URL — viewer-ისთვის (პირდაპირი R2) */
 export function resolvePanoramaUrl(imagePath: string | null | undefined): string {
   if (!imagePath) return "";
-  let absolute = imagePath;
   if (/^https?:\/\//i.test(imagePath)) {
-    absolute = imagePath;
-  } else if (imagePath.startsWith("/api/")) {
-    absolute = tourApiUrl(imagePath);
-  } else {
     return imagePath;
   }
-  if (needsPanoramaCorsProxy(absolute)) {
-    const q = new URLSearchParams({ url: absolute });
-    return tourApiUrl(`/api/media/raw?${q.toString()}`);
+  if (imagePath.startsWith("/api/")) {
+    return tourApiUrl(imagePath);
   }
-  return absolute;
+  return imagePath;
 }

@@ -40,7 +40,7 @@ Agent report values: `pass` | `fail` | `skipped`.
 - **Symptom:** Panorama cannot be loaded / tour blank
 - **Verify:** Open a property (or tour-builder scene) with panorama; PSV/tour loads the image
 - **Pass:** Panorama texture loads (no CORS/WebGL load error)
-- **Guard:** R2 often has no CORS for WebGL — use `/api/media/raw` (or equivalent proxy) in tour + frontend panorama resolvers
+- **Guard:** Prefer direct `media.vhome.ge` (R2 CORS for site/tour origins). Keep `/api/media/raw` only as fallback if CORS regresses
 
 ---
 

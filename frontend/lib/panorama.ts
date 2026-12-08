@@ -29,23 +29,23 @@ export function isPanoramaPhoto(url: string, panoramaPhotos?: string[] | null): 
 }
 
 /**
- * R2 public host ხშირად CORS-ის გარეშეა — WebGL viewer-ს სჭირდება API proxy.
+ * Same-origin `/api/media/raw` proxy — მხოლოდ fallback, თუ პირდაპირი R2 CORS ჩაიშლება.
  */
 export function panoramaProxyUrl(absoluteUrl: string): string {
   if (!absoluteUrl) return '';
   const r2Base = (process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL || '').replace(/\/$/, '');
-  let needsProxy =
+  let isR2Public =
     (r2Base && absoluteUrl.startsWith(r2Base)) ||
     /\.r2\.dev\//i.test(absoluteUrl);
-  if (!needsProxy) {
+  if (!isR2Public) {
     try {
       const host = new URL(absoluteUrl).hostname.toLowerCase();
-      needsProxy = host === 'media.vhome.ge' || host.endsWith('.r2.dev');
+      isR2Public = host === 'media.vhome.ge' || host.endsWith('.r2.dev');
     } catch {
-      needsProxy = false;
+      isR2Public = false;
     }
   }
-  if (!needsProxy) return absoluteUrl;
+  if (!isR2Public) return absoluteUrl;
   // Already proxied — avoid nesting.
   if (absoluteUrl.includes('/api/media/raw?')) return absoluteUrl;
   const q = new URLSearchParams({ url: absoluteUrl });
@@ -54,7 +54,7 @@ export function panoramaProxyUrl(absoluteUrl: string): string {
 
 /**
  * 360° viewer-ისთვის URL-ები (პირველი = ოპტიმალური ზომა WebGL-ისთვის).
- * მხოლოდ ერთი ტრანსფორმი + original fallback — 3–4 ზომა კრედიტს ჭამდა.
+ * პირდაპირი media.vhome.ge (R2 CORS ჩართულია) + proxy fallback.
  */
 export function getPanoramaViewerUrls(src: string): string[] {
   if (!src) return [];
@@ -67,10 +67,10 @@ export function getPanoramaViewerUrls(src: string): string[] {
   if (resizeOn && origin && r2Base && src.startsWith(r2Base)) {
     out.push(`${origin}/cdn-cgi/image/width=2048,height=1024,fit=scale-down,format=jpg,quality=80/${src}`);
   }
+  // Prefer direct R2 — bucket CORS allows site/tour origins.
+  if (!out.includes(src)) out.push(src);
   const proxied = panoramaProxyUrl(src);
-  if (proxied && !out.includes(proxied)) out.push(proxied);
-  // Direct R2/media.vhome.ge has no CORS for WebGL — only fall back when not proxied.
-  if (proxied === src && !out.includes(src)) out.push(src);
+  if (proxied && proxied !== src && !out.includes(proxied)) out.push(proxied);
   return [...new Set(out)];
 }
 

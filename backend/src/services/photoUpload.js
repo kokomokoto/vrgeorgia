@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { uploadImageBuffer } from './mediaStorage.js';
+import { ensureDerivedVariantsForUpload } from './imageVariants.js';
 
 /** Cloudinary უფასო/საწყისი გეგმის ლიმიტი (~10 MB) — 360° პანორამა */
 export const CLOUDINARY_MAX_BYTES = 10 * 1024 * 1024 - 256 * 1024;
@@ -180,7 +181,12 @@ export async function uploadPropertyPhotosFromFiles(files, panoramaFlags = []) {
         : await compressRegularPhotoForCloudinary(file.buffer);
       const url = await uploadWithRetry(compressed);
       urls.push(url);
-      if (isPanorama) panoramaUrls.push(url);
+      if (isPanorama) {
+        panoramaUrls.push(url);
+      } else {
+        // Fire-and-forget WebP thumbs for homepage/cards (master remains source of truth).
+        void ensureDerivedVariantsForUpload(url);
+      }
       const limit = isPanorama ? CLOUDINARY_MAX_BYTES : REGULAR_MAX_BYTES;
       if (file.size > limit) {
         const mbBefore = (file.size / (1024 * 1024)).toFixed(1);

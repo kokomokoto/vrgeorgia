@@ -5,7 +5,11 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Property } from '@/lib/types';
 import { resolveImageUrl } from '@/lib/api';
-import { PROPERTY_CARD_SIZES, propertyThumbSrcSet } from '@/lib/imageUrl';
+import {
+  PROPERTY_CARD_SIZES,
+  handleDerivedImgError,
+  propertyThumbSrcSet,
+} from '@/lib/imageUrl';
 import { isPanoramaPhoto } from '@/lib/panorama';
 import { formatListedDate, getPropertyStreetLine } from '@/lib/propertyDisplay';
 import { cleanListingTitle } from '@/lib/propertyShareMetadata';
@@ -57,13 +61,21 @@ export function PropertyCard({
         loadedRef.current.add(index);
         setLoadedIndices(new Set(loadedRef.current));
       };
+      const isPanorama = isPanoramaPhoto(photos[index], p.panoramaPhotos);
+      const master = resolveImageUrl(photos[index]);
+      const thumb = resolveImageUrl(photos[index], 'thumb', { isPanorama });
       img.onload = finish;
-      img.onerror = finish;
-      img.src = resolveImageUrl(photos[index], 'thumb', {
-        isPanorama: isPanoramaPhoto(photos[index], p.panoramaPhotos),
-      });
+      img.onerror = () => {
+        if (!isPanorama && thumb !== master && img.dataset.derFb !== '1') {
+          img.onerror = finish;
+          handleDerivedImgError({ currentTarget: img }, master, 'w400');
+          return;
+        }
+        finish();
+      };
+      img.src = thumb;
     },
-    [photos]
+    [photos, p.panoramaPhotos]
   );
 
   React.useEffect(() => {
@@ -173,7 +185,7 @@ export function PropertyCard({
                   <img
                     key={`${photo}-${i}`}
                     src={resolveImageUrl(photo, 'thumb', { isPanorama })}
-                    srcSet={propertyThumbSrcSet(photo, { isPanorama })}
+                    srcSet={isPanorama ? undefined : propertyThumbSrcSet(photo, { isPanorama })}
                     sizes={PROPERTY_CARD_SIZES}
                     width={400}
                     height={300}
@@ -185,6 +197,11 @@ export function PropertyCard({
                       i === shownIndex ? 'opacity-100' : 'opacity-0'
                     }`}
                     draggable={false}
+                    onError={(e) => {
+                      if (!isPanorama) {
+                        handleDerivedImgError(e, resolveImageUrl(photo), 'w400');
+                      }
+                    }}
                   />
                 );
               })}

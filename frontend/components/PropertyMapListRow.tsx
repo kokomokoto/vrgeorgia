@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import type { Property } from '@/lib/types';
 import { resolveImageUrl } from '@/lib/api';
+import { handleDerivedImgError } from '@/lib/imageUrl';
 import { isPanoramaPhoto } from '@/lib/panorama';
 import { formatListedDate, getPropertyStreetLine } from '@/lib/propertyDisplay';
 import { PropertyPriceRow } from '@/components/PropertyPriceRow';
@@ -77,6 +78,11 @@ export function PropertyMapListRow({
               })}
               alt={p.title || t('property') || 'Property'}
               className="h-full w-full object-cover"
+              onError={(e) => {
+                if (!isPanoramaPhoto(img, p.panoramaPhotos)) {
+                  handleDerivedImgError(e, resolveImageUrl(img), 'w400');
+                }
+              }}
             />
           ) : (
             <div className="flex h-full items-center justify-center px-1 text-center text-[10px] text-slate-400">

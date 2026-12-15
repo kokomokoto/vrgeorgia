@@ -16,6 +16,10 @@ export type ResolvePropertyImageOptions = {
 const WM_VARIANT_VERSION = 'v1';
 const WM_VARIANT_FOLDER = `vrgeorgia/wm/${WM_VARIANT_VERSION}`;
 
+/** Must match backend `DERIVED_VARIANT_VERSION` / presets in imageVariants.js */
+const DERIVED_VARIANT_VERSION = 'v1';
+const DERIVED_FOLDER = `vrgeorgia/derived/${DERIVED_VARIANT_VERSION}`;
+
 const CF_THUMB = 'width=400,height=300,fit=cover,format=webp,quality=80';
 const CF_LARGE = 'width=1600,fit=scale-down,format=webp,quality=80';
 
@@ -123,8 +127,56 @@ export function handleWatermarkImgError(
   img.src = watermarkApiUrl(sourceAbsoluteUrl, false);
 }
 
+export type DerivedPresetId = 'w400' | 'w800' | 'w1600';
+
+function derivedPresetForVariant(variant: PropertyImageVariant): DerivedPresetId {
+  return variant === 'large' ? 'w1600' : 'w400';
+}
+
+/** Content-addressed WebP display URL on R2 (same key as API). */
+export function directDerivedDisplayUrl(
+  absoluteUrl: string,
+  presetId: DerivedPresetId
+): string {
+  const base = r2PublicBase();
+  const normalized = normalizeMediaSourceUrl(absoluteUrl);
+  if (!base || !normalized.startsWith('http')) return '';
+  const hash = sha1Hex(normalized);
+  return `${base}/${DERIVED_FOLDER}/${presetId}/${hash}.webp`;
+}
+
+export function derivedVariantApiUrl(
+  absoluteUrl: string,
+  presetId: DerivedPresetId
+): string {
+  const q = new URLSearchParams({
+    url: absoluteUrl,
+    preset: presetId,
+    w: presetId === 'w400' ? '400' : presetId === 'w800' ? '800' : '1600',
+  });
+  return `${getApiBase()}/api/media/variant?${q.toString()}`;
+}
+
 /**
- * Responsive `srcSet` for card thumbnails (optional CF resize).
+ * Missing WebP variant: show master immediately, warm API in background.
+ */
+export function handleDerivedImgError(
+  event: { currentTarget: HTMLImageElement },
+  sourceAbsoluteUrl: string,
+  presetId: DerivedPresetId = 'w400'
+): void {
+  const img = event.currentTarget;
+  if (!sourceAbsoluteUrl || img.dataset.derFb === '1') return;
+  img.dataset.derFb = '1';
+  img.src = sourceAbsoluteUrl;
+  if (typeof Image !== 'undefined') {
+    const warm = new Image();
+    warm.src = derivedVariantApiUrl(sourceAbsoluteUrl, presetId);
+  }
+}
+
+/**
+ * Responsive `srcSet` for card thumbnails (R2 WebP variants, optional CF resize).
  */
 export function propertyThumbSrcSet(
   path: string | null | undefined,
@@ -132,6 +184,12 @@ export function propertyThumbSrcSet(
 ): string | undefined {
   const base = resolveBaseUrl(path);
   if (!base || options?.isPanorama) return undefined;
+
+  if (isR2MediaUrl(base)) {
+    const w400 = directDerivedDisplayUrl(base, 'w400');
+    const w800 = directDerivedDisplayUrl(base, 'w800');
+    if (w400 && w800) return `${w400} 400w, ${w800} 800w`;
+  }
 
   if (isR2MediaUrl(base) && cfImageResizeEnabled() && cfImageOrigin()) {
     return [400, 800]
@@ -150,7 +208,7 @@ export function propertyThumbSrcSet(
 export const PROPERTY_CARD_SIZES = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 320px';
 
 /**
- * ობიექტის ფოტოს URL — Cloudflare R2 (+ optional Image Resizing).
+ * ობიექტის ფოტოს URL — Cloudflare R2 WebP derived (+ optional CF Image Resizing).
  * watermark: true → პირდაპირი R2 wm/v1 (API მხოლოდ fallback / download).
  * 360° / original — სუფთა master.
  */
@@ -166,6 +224,11 @@ export function resolvePropertyImageUrl(
 
   if (options?.watermark === true && base.startsWith('http')) {
     return watermarkedDisplayUrl(base);
+  }
+
+  if (isR2MediaUrl(base) && (variant === 'thumb' || variant === 'large')) {
+    const derived = directDerivedDisplayUrl(base, derivedPresetForVariant(variant));
+    if (derived) return derived;
   }
 
   if (isR2MediaUrl(base) && cfImageResizeEnabled() && cfImageOrigin()) {

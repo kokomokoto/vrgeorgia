@@ -26,6 +26,12 @@ Short log of issues that already bit us. Newest first.
 - **Cause:** `updateProperty(..., { draft: true })` on every photo delete/reorder; `for-edit` overlaid `editDraft`
 - **Fix:** Local-only photo mutations until Save; discard draft on edit page load; staged uploads discarded if unsaved
 
+## 2026-12 — Homepage WebP derived variants (R2)
+
+- **Seen:** Home/cards loaded full master JPEGs from R2 (Cloudinary-style thumbs gone after cutover)
+- **Cause:** CF Image Resizing left off (quota/429 risk); no stored display sizes
+- **Fix:** Upload + lazy `/api/media/variant` writes `vrgeorgia/derived/v1/w400|w800|w1600/*.webp`; frontend prefers those URLs with master fallback
+
 ## 2026-12 — Watermark gallery direct R2 (REG-011)
 
 - **Seen:** Every property photo still hit Render `/api/media/watermarked` (302 hop) → Hobby bandwidth

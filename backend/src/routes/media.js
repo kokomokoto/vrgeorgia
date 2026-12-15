@@ -8,6 +8,11 @@ import {
   renderDisplayVariant,
   watermarkLimit,
 } from '../services/watermarkVariants.js';
+import {
+  getOrCreateDerivedVariant,
+  presetById,
+  presetByWidth,
+} from '../services/imageVariants.js';
 
 const router = express.Router();
 
@@ -65,6 +70,45 @@ router.get('/media/raw', async (req, res) => {
     res.status(500).json({ message: err?.message || 'მედია ვერ ჩაიტვირთა' });
   } finally {
     clearTimeout(timeout);
+  }
+});
+
+/**
+ * GET /api/media/variant?url=<absolute>&w=400|800|1600
+ * WebP display copy on R2 (create once, then 302 to CDN).
+ */
+router.get('/media/variant', async (req, res) => {
+  const url = String(req.query.url || '').trim();
+  if (!url || !isAllowedMediaUrl(url)) {
+    return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+  }
+  const preset =
+    presetById(String(req.query.preset || '').trim()) ||
+    presetByWidth(req.query.w);
+  try {
+    let variant = null;
+    try {
+      variant = await getOrCreateDerivedVariant(url, preset);
+    } catch (err) {
+      if (err?.code !== 'R2_NOT_CONFIGURED') {
+        console.error('derived variant store failed:', err?.message || err);
+      }
+    }
+    if (variant && !variant.buffer) {
+      res.setHeader('Cache-Control', LONG_CACHE);
+      return res.redirect(302, variant.publicUrl);
+    }
+    const out = variant?.buffer;
+    if (!out) {
+      return res.status(502).json({ message: 'ვარიანტი ვერ შეიქმნა' });
+    }
+    res.setHeader('Content-Type', 'image/webp');
+    res.setHeader('Cache-Control', LONG_CACHE);
+    return res.send(out);
+  } catch (err) {
+    console.error('GET /api/media/variant:', err?.message || err);
+    const status = Number(err?.status) === 502 ? 502 : 500;
+    return res.status(status).json({ message: err?.message || 'ვარიანტი ვერ შეიქმნა' });
   }
 });
 

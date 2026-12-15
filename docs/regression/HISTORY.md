@@ -26,6 +26,12 @@ Short log of issues that already bit us. Newest first.
 - **Cause:** `updateProperty(..., { draft: true })` on every photo delete/reorder; `for-edit` overlaid `editDraft`
 - **Fix:** Local-only photo mutations until Save; discard draft on edit page load; staged uploads discarded if unsaved
 
+## 2026-12 — Watermark gallery direct R2 (REG-011)
+
+- **Seen:** Every property photo still hit Render `/api/media/watermarked` (302 hop) → Hobby bandwidth
+- **Cause:** Frontend always used API URL even though `wm/v1` copies already lived on R2
+- **Fix:** Frontend builds the same content-addressed `media.vhome.ge/vrgeorgia/wm/v1/{sha1}.jpg` URL; API only on miss/download
+
 ## 2026-12 — R2 CORS on media.vhome.ge (REG-003)
 
 - **Seen:** `/api/media/raw` proxied every 360° through Render → Hobby bandwidth burn

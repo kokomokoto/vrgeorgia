@@ -23,6 +23,7 @@ import { BrokerContactChannels } from '@/components/BrokerContactChannels';
 import { PanoramaViewer } from '@/components/PanoramaViewer';
 import { PhotoThumbnailScrollStrip } from '@/components/PhotoThumbnailScrollStrip';
 import { isPanoramaPhoto } from '@/lib/panorama';
+import { handleWatermarkImgError } from '@/lib/imageUrl';
 import {
   resolveGalleryPhotoUrl,
   startPropertyGalleryPreload,
@@ -218,6 +219,7 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
               key={displayUrl}
               src={displayUrl}
               alt={`Photo ${index + 1}`}
+              watermarkSourceUrl={is360 ? undefined : resolveImageUrl(photoUrl)}
               onSwipeLeft={lightboxGoNext}
               onSwipeRight={lightboxGoPrev}
               onBackgroundClick={onClose}
@@ -248,6 +250,11 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
                   })}
                   alt={`Photo ${i + 1}`}
                   className="h-full w-full object-cover"
+                  onError={(e) => {
+                    if (!isPanoramaPhoto(p, panoramaPhotos)) {
+                      handleWatermarkImgError(e, resolveImageUrl(p));
+                    }
+                  }}
                 />
               </button>
             ))}
@@ -804,6 +811,11 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
             // the rest mount once the background preloader has them cached.
             if (!active && !loadedGalleryPhotos.has(photo)) return null;
             const src = resolveGalleryPhotoUrl(photo, property.panoramaPhotos);
+            const masterSrc = resolveImageUrl(photo);
+            const useWmFallback = !isPanoramaPhoto(photo, property.panoramaPhotos);
+            const onWmError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+              if (useWmFallback) handleWatermarkImgError(e, masterSrc);
+            };
             const alt = `${displayTitle || 'Property'}${addressLine ? `, ${addressLine}` : ''} — ${t('photo') || 'photo'} ${idx + 1}`;
             return (
               <span
@@ -823,6 +835,7 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
                   decoding={active ? 'sync' : 'async'}
                   loading={active ? 'eager' : 'lazy'}
                   className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
+                  onError={onWmError}
                 />
                 <img
                   src={src}
@@ -833,6 +846,7 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
                   decoding={active ? 'sync' : 'async'}
                   loading={active ? 'eager' : 'lazy'}
                   className="absolute inset-0 h-full w-full object-contain"
+                  onError={onWmError}
                 />
               </span>
             );
@@ -1146,6 +1160,9 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
                   })}
                   alt={`Photo ${idx + 1}`}
                   className={`h-[140px] sm:h-[180px] w-auto rounded-lg ${is360Thumb ? 'object-contain bg-slate-900 min-w-[200px]' : 'object-cover'}`}
+                  onError={(e) => {
+                    if (!is360Thumb) handleWatermarkImgError(e, resolveImageUrl(p));
+                  }}
                 />
                 {is360Thumb && (
                   <span className="absolute left-1.5 top-1.5 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow">

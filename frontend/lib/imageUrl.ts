@@ -1,4 +1,5 @@
 import { getApiBase } from './config';
+import { sha1Hex } from './sha1';
 
 export type PropertyImageVariant = 'thumb' | 'large' | 'original';
 
@@ -10,6 +11,10 @@ export type ResolvePropertyImageOptions = {
    */
   watermark?: boolean;
 };
+
+/** Must match backend `VARIANT_VERSION` in watermarkVariants.js */
+const WM_VARIANT_VERSION = 'v1';
+const WM_VARIANT_FOLDER = `vrgeorgia/wm/${WM_VARIANT_VERSION}`;
 
 const CF_THUMB = 'width=400,height=300,fit=cover,format=webp,quality=80';
 const CF_LARGE = 'width=1600,fit=scale-down,format=webp,quality=80';
@@ -56,18 +61,66 @@ export function applyCloudinaryTransform(url: string, _transform?: string): stri
   return url;
 }
 
-function watermarkedUrl(absoluteUrl: string, download = false): string {
+/** Normalize like backend `variantKeyForSource` (origin + pathname only). */
+export function normalizeMediaSourceUrl(absoluteUrl: string): string {
+  const trimmed = String(absoluteUrl || '').trim();
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return trimmed;
+  }
+}
+
+/**
+ * Content-addressed watermark display URL on R2 (same key as API).
+ * Returns '' when R2 public base is missing.
+ */
+export function directWatermarkDisplayUrl(absoluteUrl: string): string {
+  const base = r2PublicBase();
+  const normalized = normalizeMediaSourceUrl(absoluteUrl);
+  if (!base || !normalized.startsWith('http')) return '';
+  const hash = sha1Hex(normalized);
+  return `${base}/${WM_VARIANT_FOLDER}/${hash}.jpg`;
+}
+
+/** API hop — creates the R2 copy on first miss; also used for download=1. */
+export function watermarkApiUrl(absoluteUrl: string, download = false): string {
   const q = new URLSearchParams({ url: absoluteUrl });
   if (download) q.set('download', '1');
   return `${getApiBase()}/api/media/watermarked?${q.toString()}`;
 }
 
-/** გადმოწერის URL — backend sharp watermark (R2). */
+/**
+ * Prefer direct R2 watermark; API only if we cannot build the key.
+ * Missing objects: use `handleWatermarkImgError` / preload fallback to warm via API.
+ */
+function watermarkedDisplayUrl(absoluteUrl: string): string {
+  return directWatermarkDisplayUrl(absoluteUrl) || watermarkApiUrl(absoluteUrl, false);
+}
+
+/** გადმოწერის URL — backend sharp watermark (full-size attachment). */
 export function cloudinaryWatermarkedDownloadUrl(path: string | null | undefined): string {
   const base = resolveBaseUrl(path);
   if (!base) return '';
   if (!base.startsWith('http')) return base;
-  return watermarkedUrl(base, true);
+  return watermarkApiUrl(base, true);
+}
+
+/**
+ * If direct R2 wm URL 404s, swap <img> to API (generate + 302 to R2).
+ * Pass the original master media URL (not the wm URL).
+ */
+export function handleWatermarkImgError(
+  event: { currentTarget: HTMLImageElement },
+  sourceAbsoluteUrl: string
+): void {
+  const img = event.currentTarget;
+  if (!sourceAbsoluteUrl || img.dataset.wmFb === '1') return;
+  if (img.src.includes('/api/media/watermarked')) return;
+  img.dataset.wmFb = '1';
+  img.src = watermarkApiUrl(sourceAbsoluteUrl, false);
 }
 
 /**
@@ -98,7 +151,7 @@ export const PROPERTY_CARD_SIZES = '(max-width: 640px) 100vw, (max-width: 1024px
 
 /**
  * ობიექტის ფოტოს URL — Cloudflare R2 (+ optional Image Resizing).
- * watermark: true → backend sharp overlay.
+ * watermark: true → პირდაპირი R2 wm/v1 (API მხოლოდ fallback / download).
  * 360° / original — სუფთა master.
  */
 export function resolvePropertyImageUrl(
@@ -112,7 +165,7 @@ export function resolvePropertyImageUrl(
   }
 
   if (options?.watermark === true && base.startsWith('http')) {
-    return watermarkedUrl(base, false);
+    return watermarkedDisplayUrl(base);
   }
 
   if (isR2MediaUrl(base) && cfImageResizeEnabled() && cfImageOrigin()) {

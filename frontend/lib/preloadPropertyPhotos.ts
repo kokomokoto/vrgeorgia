@@ -1,4 +1,8 @@
-import { resolvePropertyImageUrl, type PropertyImageVariant } from './imageUrl';
+import {
+  resolvePropertyImageUrl,
+  watermarkApiUrl,
+  type PropertyImageVariant,
+} from './imageUrl';
 import { isPanoramaPhoto } from './panorama';
 
 function galleryVariant(photo: string, panoramaPhotos?: string[]): PropertyImageVariant {
@@ -13,12 +17,31 @@ export function resolveGalleryPhotoUrl(photo: string, panoramaPhotos?: string[])
   });
 }
 
-export function preloadImageUrl(url: string): Promise<void> {
+function masterPhotoUrl(photo: string): string {
+  return resolvePropertyImageUrl(photo, 'original');
+}
+
+/** Preload direct R2 wm URL; on miss, warm via API (creates variant + 302). */
+export function preloadImageUrl(url: string, sourceAbsoluteUrl?: string): Promise<void> {
   if (!url) return Promise.resolve();
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve();
-    img.onerror = () => resolve();
+    img.onerror = () => {
+      if (
+        sourceAbsoluteUrl &&
+        sourceAbsoluteUrl.startsWith('http') &&
+        !url.includes('/api/media/watermarked')
+      ) {
+        const api = watermarkApiUrl(sourceAbsoluteUrl, false);
+        const retry = new Image();
+        retry.onload = () => resolve();
+        retry.onerror = () => resolve();
+        retry.src = api;
+        return;
+      }
+      resolve();
+    };
     img.src = url;
   });
 }
@@ -32,11 +55,20 @@ export async function preloadPropertyGalleryPhotos(
   if (!photos.length) return;
 
   const safeMain = Math.min(Math.max(0, mainIndex), photos.length - 1);
-  await preloadImageUrl(resolveGalleryPhotoUrl(photos[safeMain], panoramaPhotos));
+  const main = photos[safeMain];
+  await preloadImageUrl(
+    resolveGalleryPhotoUrl(main, panoramaPhotos),
+    isPanoramaPhoto(main, panoramaPhotos) ? undefined : masterPhotoUrl(main)
+  );
 
   const rest = photos.filter((_, i) => i !== safeMain);
   await Promise.all(
-    rest.map((photo) => preloadImageUrl(resolveGalleryPhotoUrl(photo, panoramaPhotos)))
+    rest.map((photo) =>
+      preloadImageUrl(
+        resolveGalleryPhotoUrl(photo, panoramaPhotos),
+        isPanoramaPhoto(photo, panoramaPhotos) ? undefined : masterPhotoUrl(photo)
+      )
+    )
   );
 }
 
@@ -53,12 +85,24 @@ export function startPropertyGalleryPreload(
 
   const load = (photo: string) => {
     const url = resolveGalleryPhotoUrl(photo, panoramaPhotos);
+    const source = isPanoramaPhoto(photo, panoramaPhotos)
+      ? undefined
+      : masterPhotoUrl(photo);
     const img = new Image();
     const done = () => {
       if (!cancelled) onPhotoLoaded?.(photo);
     };
     img.onload = done;
-    img.onerror = done;
+    img.onerror = () => {
+      if (source && !url.includes('/api/media/watermarked')) {
+        const retry = new Image();
+        retry.onload = done;
+        retry.onerror = done;
+        retry.src = watermarkApiUrl(source, false);
+        return;
+      }
+      done();
+    };
     img.src = url;
   };
 

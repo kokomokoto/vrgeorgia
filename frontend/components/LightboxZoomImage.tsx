@@ -2,9 +2,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { handleWatermarkImgError } from '@/lib/imageUrl';
+
 type LightboxZoomImageProps = {
   src: string;
   alt: string;
+  /** Original master media URL — used to fall back to /api/media/watermarked on R2 miss. */
+  watermarkSourceUrl?: string;
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
   /** Fired when clicking letterbox/empty area around the photo (not the image itself). */
@@ -32,6 +36,7 @@ function clamp(value: number, min: number, max: number): number {
 export function LightboxZoomImage({
   src,
   alt,
+  watermarkSourceUrl,
   onSwipeLeft,
   onSwipeRight,
   onBackgroundClick,
@@ -371,6 +376,9 @@ export function LightboxZoomImage({
           transformOrigin: 'center center',
         }}
         onLoad={updateFitSize}
+        onError={(e) => {
+          if (watermarkSourceUrl) handleWatermarkImgError(e, watermarkSourceUrl);
+        }}
         onClick={(e) => {
           // Keep zoom/pan gestures on the image; only letterbox closes.
           e.stopPropagation();

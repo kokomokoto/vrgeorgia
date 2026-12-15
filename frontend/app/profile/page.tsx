@@ -22,7 +22,7 @@ import {
 } from '@/lib/api';
 import { PropertyCardGridSkeleton } from '@/components/Skeleton';
 import PinnedListingMark from '@/components/PinnedListingMark';
-import { isPanoramaPhoto } from '@/lib/panorama';
+import { PropertyThumbImage } from '@/components/PropertyThumbImage';
 import {
   DEFAULT_MAP_FILTERS,
   filtersAreActive,
@@ -906,10 +906,9 @@ export default function ProfilePage() {
                         aria-label={property.title}
                       >
                         {mainImg ? (
-                          <img
-                            src={resolveImageUrl(mainImg, 'thumb', {
-                              isPanorama: isPanoramaPhoto(mainImg, property.panoramaPhotos),
-                            })}
+                          <PropertyThumbImage
+                            photo={mainImg}
+                            panoramaPhotos={property.panoramaPhotos}
                             alt={property.title}
                             className="h-full w-full object-cover"
                           />

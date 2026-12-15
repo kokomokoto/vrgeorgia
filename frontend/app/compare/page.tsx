@@ -4,8 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { useCompare } from '@/components/CompareProvider';
-import { resolveImageUrl } from '@/lib/api';
-import { isPanoramaPhoto } from '@/lib/panorama';
+import { PropertyThumbImage } from '@/components/PropertyThumbImage';
 import type { Property } from '@/lib/types';
 import { getPropertyPrices, getDealTypeLabel } from '@/lib/propertyDisplay';
 import { propertyHref } from '@/lib/propertyPublicPath';
@@ -185,10 +184,9 @@ export default function ComparePage() {
                         <Link href={propertyHref(property)}>
                           <div className="w-[168px] h-[126px] mx-auto rounded-lg overflow-hidden mb-2">
                             {photo ? (
-                              <img
-                                src={resolveImageUrl(photo, 'thumb', {
-                                  isPanorama: isPanoramaPhoto(photo, property.panoramaPhotos),
-                                })}
+                              <PropertyThumbImage
+                                photo={photo}
+                                panoramaPhotos={property.panoramaPhotos}
                                 alt={property.title}
                                 className="w-full h-full object-cover"
                               />

@@ -80,8 +80,13 @@ function buildHoverTooltipHtml(p: Property): string {
       : '';
   const sym = p.priceCurrency === 'GEL' ? '₾' : '$';
   const area = formatMapArea(p);
+  const masterImg = rawImg ? resolveImageUrl(rawImg) : '';
+  const safeMaster =
+    masterImg && (/^https?:\/\//i.test(masterImg) || masterImg.startsWith('data:image/'))
+      ? escapeHtml(masterImg)
+      : '';
   const thumb = safeImg
-    ? `<img src="${safeImg}" alt="" width="200" height="88" loading="lazy" class="map-property-card__img" />`
+    ? `<img src="${safeImg}" alt="" width="200" height="88" loading="lazy" class="map-property-card__img" onerror="this.onerror=null;this.src='${safeMaster || safeImg}'" />`
     : `<div class="map-property-card__img map-property-card__img--empty">—</div>`;
   const areaHtml = area
     ? `<span class="map-property-card__area">${escapeHtml(area)}</span>`

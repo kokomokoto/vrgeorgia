@@ -7,8 +7,8 @@ import { propertyHref } from '@/lib/propertyPublicPath';
 import CompareButton from '@/components/CompareButton';
 import FavoriteButton, { replaceStoredFavorites } from '@/components/FavoriteButton';
 import PinnedListingMark from '@/components/PinnedListingMark';
-import { ApiHttpError, getProperty, resolveImageUrl } from '@/lib/api';
-import { isPanoramaPhoto } from '@/lib/panorama';
+import { ApiHttpError, getProperty } from '@/lib/api';
+import { PropertyThumbImage } from '@/components/PropertyThumbImage';
 import type { Property } from '@/lib/types';
 
 // localStorage-ში ფავორიტების წაკითხვა
@@ -116,12 +116,12 @@ export default function FavoritesPage() {
                 <Link href={propertyHref(property)}>
                   <div className="aspect-[4/3] relative">
                     {photo ? (
-                      <img
-                        src={resolveImageUrl(photo, 'thumb', {
-                          isPanorama: isPanoramaPhoto(photo, property.panoramaPhotos),
-                        })}
+                      <PropertyThumbImage
+                        photo={photo}
+                        panoramaPhotos={property.panoramaPhotos}
                         alt={property.title}
                         className="w-full h-full object-cover"
+                        withSrcSet
                       />
                     ) : (
                       <div className="w-full h-full bg-slate-100 flex items-center justify-center">

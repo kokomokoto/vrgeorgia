@@ -128,7 +128,9 @@ router.get('/media/watermarked', async (req, res) => {
 
   try {
     if (asDownload) {
-      const out = await watermarkLimit(async () => applyTextWatermark(await fetchSourceImage(url)));
+      const out = await watermarkLimit(async () =>
+        applyTextWatermark(await fetchSourceImage(url), { format: 'jpeg' })
+      );
       res.setHeader('Content-Type', 'image/jpeg');
       res.setHeader('Cache-Control', LONG_CACHE);
       res.setHeader('Content-Disposition', 'attachment; filename="vhome-photo.jpg"');
@@ -150,7 +152,7 @@ router.get('/media/watermarked', async (req, res) => {
     }
 
     const out = variant?.buffer || (await renderDisplayVariant(url));
-    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Type', 'image/webp');
     res.setHeader('Cache-Control', LONG_CACHE);
     res.setHeader('Content-Disposition', 'inline');
     return res.send(out);

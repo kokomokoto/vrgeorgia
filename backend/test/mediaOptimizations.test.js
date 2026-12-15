@@ -58,7 +58,7 @@ describe('watermarkOutputSize', () => {
 });
 
 describe('applyTextWatermark', () => {
-  test('display variant is resized to the max dimension', async () => {
+  test('display variant is resized WebP at the max dimension', async () => {
     const input = await sharp({
       create: { width: 3000, height: 2000, channels: 3, background: '#88aacc' },
     })
@@ -66,9 +66,20 @@ describe('applyTextWatermark', () => {
       .toBuffer();
     const out = await applyTextWatermark(input, { maxDimension: WATERMARK_DISPLAY_MAX_DIMENSION });
     const meta = await sharp(out).metadata();
-    assert.equal(meta.format, 'jpeg');
+    assert.equal(meta.format, 'webp');
     assert.equal(meta.width, 1920);
     assert.equal(meta.height, 1280);
+  });
+
+  test('download format stays jpeg when requested', async () => {
+    const input = await sharp({
+      create: { width: 800, height: 600, channels: 3, background: '#88aacc' },
+    })
+      .jpeg()
+      .toBuffer();
+    const out = await applyTextWatermark(input, { format: 'jpeg' });
+    const meta = await sharp(out).metadata();
+    assert.equal(meta.format, 'jpeg');
   });
 });
 
@@ -104,7 +115,7 @@ describe('variantKeyForSource', () => {
     const a = variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/a.jpg');
     const b = variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/a.jpg?w=1');
     assert.equal(a, b);
-    assert.match(a, /^vrgeorgia\/wm\/v1\/[0-9a-f]{40}\.jpg$/);
+    assert.match(a, /^vrgeorgia\/wm\/v2\/[0-9a-f]{40}\.webp$/);
     assert.notEqual(a, variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/b.jpg'));
   });
 });

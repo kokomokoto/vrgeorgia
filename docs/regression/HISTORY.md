@@ -38,6 +38,10 @@ Short log of issues that already bit us. Newest first.
 - **Cause:** Frontend always used API URL even though `wm/v1` copies already lived on R2
 - **Fix:** Frontend builds the same content-addressed `media.vhome.ge/vrgeorgia/wm/v1/{sha1}.jpg` URL; API only on miss/download
 
+## 2026-12 — Watermark display WebP (REG-011)
+- **Seen:** Gallery watermark copies were JPEG (`wm/v1/*.jpg`) — larger than needed for on-screen display
+- **Fix:** Display variants moved to `wm/v2/{sha1}.webp`; download=`1` stays JPEG for save-as
+
 ## 2026-12 — R2 CORS on media.vhome.ge (REG-003)
 
 - **Seen:** `/api/media/raw` proxied every 360° through Render → Hobby bandwidth burn

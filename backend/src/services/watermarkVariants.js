@@ -11,9 +11,11 @@ import crypto from 'node:crypto';
 import { isR2Configured, uploadBufferToR2 } from './r2Media.js';
 import { WATERMARK_DISPLAY_MAX_DIMENSION, applyTextWatermark } from './watermarkMedia.js';
 
-/** Bump when the watermark look or size changes so old copies are not reused. */
-const VARIANT_VERSION = 'v1';
+/** Bump when the watermark look, format, or size changes so old copies are not reused. */
+export const VARIANT_VERSION = 'v2';
 const VARIANT_FOLDER = `vrgeorgia/wm/${VARIANT_VERSION}`;
+const VARIANT_EXT = 'webp';
+const VARIANT_CONTENT_TYPE = 'image/webp';
 const KNOWN_VARIANTS_MAX = 20_000;
 const SOURCE_FETCH_TIMEOUT_MS = 60_000;
 const HEAD_TIMEOUT_MS = 5_000;
@@ -78,7 +80,7 @@ export function variantKeyForSource(sourceUrl) {
     /* keep raw */
   }
   const hash = crypto.createHash('sha1').update(normalized).digest('hex');
-  return `${VARIANT_FOLDER}/${hash}.jpg`;
+  return `${VARIANT_FOLDER}/${hash}.${VARIANT_EXT}`;
 }
 
 function publicUrlForKey(key) {
@@ -119,7 +121,10 @@ export async function fetchSourceImage(sourceUrl) {
 export function renderDisplayVariant(sourceUrl) {
   return watermarkLimit(async () => {
     const source = await fetchSourceImage(sourceUrl);
-    return applyTextWatermark(source, { maxDimension: WATERMARK_DISPLAY_MAX_DIMENSION });
+    return applyTextWatermark(source, {
+      maxDimension: WATERMARK_DISPLAY_MAX_DIMENSION,
+      format: 'webp',
+    });
   });
 }
 
@@ -158,7 +163,7 @@ export async function getOrCreateDisplayVariant(sourceUrl) {
     const buffer = await renderDisplayVariant(sourceUrl);
     await uploadBufferToR2(buffer, {
       key,
-      contentType: 'image/jpeg',
+      contentType: VARIANT_CONTENT_TYPE,
       cacheControl: 'public, max-age=31536000, immutable',
     });
     rememberVariant(key);

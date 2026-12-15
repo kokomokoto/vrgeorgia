@@ -34,11 +34,12 @@ export function watermarkOutputSize(meta, maxDimension) {
 
 /**
  * @param {Buffer} input
- * @param {{ label?: string, maxDimension?: number }} [opts]
+ * @param {{ label?: string, maxDimension?: number, format?: 'webp' | 'jpeg' }} [opts]
  * @returns {Promise<Buffer>}
  */
 export async function applyTextWatermark(input, opts = {}) {
   const label = opts.label || 'vhome.ge';
+  const format = opts.format === 'jpeg' ? 'jpeg' : 'webp';
   const meta = await sharp(input, { failOn: 'none' }).metadata();
   const { width, height, resized } = watermarkOutputSize(meta, opts.maxDimension);
   const fontSize = Math.max(22, Math.round(Math.min(width, height) * 0.035));
@@ -64,8 +65,9 @@ export async function applyTextWatermark(input, opts = {}) {
   `;
   let pipeline = sharp(input, { failOn: 'none' }).rotate();
   if (resized) pipeline = pipeline.resize(width, height, { fit: 'fill' });
-  return pipeline
-    .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
-    .jpeg({ quality: 85, mozjpeg: true })
-    .toBuffer();
+  pipeline = pipeline.composite([{ input: Buffer.from(svg), top: 0, left: 0 }]);
+  if (format === 'jpeg') {
+    return pipeline.jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+  }
+  return pipeline.webp({ quality: 80, effort: 4 }).toBuffer();
 }

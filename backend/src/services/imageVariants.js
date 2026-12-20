@@ -24,7 +24,7 @@ export const DERIVED_PRESETS = [
 const HEAD_TIMEOUT_MS = 5_000;
 const known = new Map();
 const inflight = new Map();
-const deriveLimit = createLimiter(2);
+const deriveLimit = createLimiter(1);
 
 function remember(key) {
   known.delete(key);

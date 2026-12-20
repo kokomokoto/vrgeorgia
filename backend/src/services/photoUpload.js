@@ -129,6 +129,24 @@ export async function compressRegularPhotoForCloudinary(inputBuffer) {
 
 const MEDIA_UPLOAD_ATTEMPTS = 3;
 
+/** Pause extra WebP work while the process is already near the instance limit. */
+const DERIVED_RSS_PAUSE_BYTES = 1450 * 1024 * 1024;
+let derivedChain = Promise.resolve();
+
+function scheduleDerivedVariants(url) {
+  derivedChain = derivedChain
+    .then(async () => {
+      for (let i = 0; i < 20; i += 1) {
+        if (process.memoryUsage().rss < DERIVED_RSS_PAUSE_BYTES) break;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+      await ensureDerivedVariantsForUpload(url);
+    })
+    .catch((err) => {
+      console.error('derived variant queue:', err?.message || err);
+    });
+}
+
 async function uploadWithRetry(buffer) {
   let lastErr = null;
   for (let attempt = 1; attempt <= MEDIA_UPLOAD_ATTEMPTS; attempt++) {
@@ -166,6 +184,7 @@ export async function uploadPropertyPhotosFromFiles(files, panoramaFlags = []) {
   const panoramaUrls = [];
   const warnings = [];
   const failures = [];
+  const derivedAfterResponse = [];
 
   for (let i = 0; i < list.length; i++) {
     const file = list[i];
@@ -175,17 +194,20 @@ export async function uploadPropertyPhotosFromFiles(files, panoramaFlags = []) {
       continue;
     }
     const isPanorama = Boolean(panoramaFlags[i]);
+    const input = file.buffer;
+    // Drop the multer copy before sharp allocates the decoded bitmap.
+    file.buffer = Buffer.alloc(0);
     try {
       const compressed = isPanorama
-        ? await compressPanoramaPhotoForCloudinary(file.buffer)
-        : await compressRegularPhotoForCloudinary(file.buffer);
+        ? await compressPanoramaPhotoForCloudinary(input)
+        : await compressRegularPhotoForCloudinary(input);
       const url = await uploadWithRetry(compressed);
       urls.push(url);
       if (isPanorama) {
         panoramaUrls.push(url);
       } else {
-        // Fire-and-forget WebP thumbs for homepage/cards (master remains source of truth).
-        void ensureDerivedVariantsForUpload(url);
+        // WebP thumbs must not decode while this request is still compressing.
+        derivedAfterResponse.push(url);
       }
       const limit = isPanorama ? CLOUDINARY_MAX_BYTES : REGULAR_MAX_BYTES;
       if (file.size > limit) {
@@ -200,6 +222,8 @@ export async function uploadPropertyPhotosFromFiles(files, panoramaFlags = []) {
       failures.push({ name, message: formatUploadError(err) });
     }
   }
+
+  for (const url of derivedAfterResponse) scheduleDerivedVariants(url);
 
   return { urls, warnings, failures, panoramaUrls };
 }

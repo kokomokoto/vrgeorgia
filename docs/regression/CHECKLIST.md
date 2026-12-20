@@ -129,6 +129,15 @@ Agent report values: `pass` | `fail` | `skipped`.
 
 ---
 
+## REG-013 — Property photo upload survives API memory spike
+
+- **Symptom:** Publish shows „სერვერთან კავშირი ვერ მოხერხდა (vrgeorgia-api.onrender.com)“ after the listing is already saved; the card stays without photos until a later retry
+- **Verify:** Upload a listing with several photos. Each request sends one photo (`PROPERTY_PHOTO_BATCH_SIZE = 1`). A dropped batch retries for about two minutes on the same property id and does not create a duplicate. WebP variants are not decoded inside that request.
+- **Pass:** The listing finishes with its photos, or a retry of the same publish continues the missing ones without a second listing
+- **Guard:** Do not raise the photo batch above 1 on this 2 GB API. Keep watermark and derived sharp limits at 1. Do not run `ensureDerivedVariantsForUpload` before the master upload of that request has returned
+
+---
+
 ## After checks
 
 ```text

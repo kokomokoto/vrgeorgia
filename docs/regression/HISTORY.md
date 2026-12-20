@@ -2,6 +2,14 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Photo publish dropped the API connection (REG-013)
+
+- **Seen:** Agent publish on vhome.ge saved the listing (example #100668) then showed „სერვერთან კავშირი ვერ მოხერხდა“; the public card had no photos until a later retry. Same report again after that.
+- **Cause:** API RSS stays about 1.3 GB idle. A photo batch decoded with sharp (plus WebP/watermark work) while Render's proxy was waiting with no bytes, so the browser lost the response. Short retries finished before a restart came back.
+- **Fix / Guard:** One photo per request, release the multer buffer before sharp, queue WebP variants after the request, one sharp job at a time, retries spanning about two minutes on the same listing
+
+
+
 ## 2026-12 — Lightbox open stayed undersized (REG-012)
 
 - **Seen:** Opening a property gallery photo left it small in the center; zooming made it reach height/width bounds

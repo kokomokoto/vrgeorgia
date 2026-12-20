@@ -53,8 +53,8 @@ export function createLimiter(max) {
   };
 }
 
-/** At most two full-resolution decodes at once on the API instance. */
-export const watermarkLimit = createLimiter(2);
+/** One full-resolution decode at a time. Two overlapped with photo uploads and restarted the API. */
+export const watermarkLimit = createLimiter(1);
 
 /** @type {Map<string, true>} insertion-ordered → cheap LRU */
 const knownVariants = new Map();

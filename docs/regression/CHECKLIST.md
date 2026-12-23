@@ -138,6 +138,15 @@ Agent report values: `pass` | `fail` | `skipped`.
 
 ---
 
+## REG-014 — Tour drafts are not public
+
+- **Symptom:** Anyone can list, open, or delete 3D tour drafts without logging in
+- **Verify:** Logged out, `GET /api/tours`, `GET /api/tours/{id}`, and `DELETE /api/tours/{id}` return 401. `GET /api/tours/{id}/published` and `/v/{id}` still load a published tour. A logged-in owner/admin can open the editor.
+- **Pass:** Draft list/read/write require a valid session and tour access; the public viewer stays public
+- **Guard:** Keep `/api/tours/:id/published` unauthenticated. Editor must wait for the parent login token before calling draft APIs
+
+---
+
 ## After checks
 
 ```text

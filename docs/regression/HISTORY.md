@@ -2,6 +2,12 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Tour drafts were readable and deletable without login (REG-014)
+
+- **Seen:** Production audit found `GET /api/tours` returned every tour, `GET /api/tours/{id}` returned a live draft, and `DELETE /api/tours/{id}` moved a tour to trash with no session
+- **Cause:** Tour API used optional auth only, and the editor was allowed to work without a token
+- **Fix / Guard:** Draft list/read/write require login and tour access; published viewer stays public; editor waits for the parent login token before calling draft APIs
+
 ## 2026-12 — Photo publish dropped the API connection (REG-013)
 
 - **Seen:** Agent publish on vhome.ge saved the listing (example #100668) then showed „სერვერთან კავშირი ვერ მოხერხდა“; the public card had no photos until a later retry. Same report again after that.

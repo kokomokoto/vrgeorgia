@@ -73,6 +73,7 @@ const defaultProdOrigins = [
   'https://staging.vrgeorgia.ge',
   'https://vhome.ge',
   'https://www.vhome.ge',
+  'https://api.vhome.ge',
   'https://vrgeorgia.onrender.com',
   'https://vrgeorgia-frontend.onrender.com',
   'https://vrgeorgia-tour-builder.onrender.com',

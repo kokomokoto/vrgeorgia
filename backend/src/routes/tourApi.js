@@ -15,7 +15,6 @@ import {
   getScene,
   getTour,
   getTourDraft,
-  listTours,
   reorderScenes,
   updateHotspot,
   updateScene,
@@ -33,6 +32,7 @@ import { tourUploadPath, tourUploadUrl, TOUR_UPLOADS_DIR } from '../services/tou
 import { optionalAuth } from '../middleware/auth.js';
 import { writeAudit } from '../services/auditLog.js';
 import { Property } from '../models/Property.js';
+import { listToursForUser, userCanManageTour } from '../utils/tourAccess.js';
 
 const router = express.Router();
 router.use(optionalAuth);
@@ -50,6 +50,29 @@ async function findPropertyForTour(tourId) {
   return Property.findOne({ tourLink: { $regex: new RegExp(`/v/${escaped}`, 'i') } })
     .select('title numericId')
     .lean();
+}
+
+function requireTourUser(req, res) {
+  if (req.user?.id) return true;
+  res.status(401).json({ error: 'Authentication required' });
+  return false;
+}
+
+async function requireTourAccess(req, res, tourId) {
+  if (!requireTourUser(req, res)) return false;
+  if (!tourId) {
+    res.status(400).json({ error: 'tourId is required' });
+    return false;
+  }
+  if (!(await getTour(tourId))) {
+    res.status(404).json({ error: 'Tour not found' });
+    return false;
+  }
+  if (!(await userCanManageTour(req.user.id, tourId))) {
+    res.status(403).json({ error: 'Forbidden' });
+    return false;
+  }
+  return true;
 }
 
 async function auditTour(req, action, tourId, meta = {}) {
@@ -126,9 +149,10 @@ function parseScenePatch(body) {
 
 // ─── Tours ───
 
-router.get('/tours', async (_req, res, next) => {
+router.get('/tours', async (req, res, next) => {
   try {
-    const tours = await listTours();
+    if (!requireTourUser(req, res)) return;
+    const tours = await listToursForUser(req.user.id);
     res.json(tours);
   } catch (err) {
     next(err);
@@ -137,15 +161,12 @@ router.get('/tours', async (_req, res, next) => {
 
 router.post('/tours', async (req, res, next) => {
   try {
+    if (!requireTourUser(req, res)) return;
     const title =
       typeof req.body?.title === 'string' && req.body.title.trim()
         ? req.body.title.trim()
         : 'Untitled tour';
-    const createdByUserId =
-      typeof req.body?.created_by_user_id === 'string'
-        ? req.body.created_by_user_id.trim()
-        : null;
-    const tour = await createTour(title, createdByUserId);
+    const tour = await createTour(title, req.user.id);
     await auditTour(req, 'tour.created', tour.id, { tourTitle: tour.title || title });
     res.status(201).json(tour);
   } catch (err) {
@@ -155,6 +176,7 @@ router.post('/tours', async (req, res, next) => {
 
 router.get('/tours/:id', async (req, res, next) => {
   try {
+    if (!(await requireTourAccess(req, res, req.params.id))) return;
     const draft = await getTourDraft(req.params.id);
     if (!draft) {
       return res.status(404).json({ error: 'Tour not found' });
@@ -167,6 +189,7 @@ router.get('/tours/:id', async (req, res, next) => {
 
 router.patch('/tours/:id', async (req, res, next) => {
   try {
+    if (!(await requireTourAccess(req, res, req.params.id))) return;
     const before = await getTour(req.params.id);
     const nextTitle = typeof req.body?.title === 'string' ? req.body.title.trim() : undefined;
     const tour = await updateTour(req.params.id, { title: nextTitle });
@@ -187,6 +210,7 @@ router.patch('/tours/:id', async (req, res, next) => {
 
 router.delete('/tours/:id', async (req, res, next) => {
   try {
+    if (!(await requireTourAccess(req, res, req.params.id))) return;
     const before = await getTour(req.params.id);
     const ok = await deleteTour(req.params.id, req.user?.id || null);
     if (!ok) {
@@ -201,6 +225,7 @@ router.delete('/tours/:id', async (req, res, next) => {
 
 router.post('/tours/:id/publish', async (req, res, next) => {
   try {
+    if (!(await requireTourAccess(req, res, req.params.id))) return;
     const result = await publishTour(req.params.id);
     const scenes = result.snapshot.scenes || [];
     const sceneCount = scenes.filter((s) => s.image_path).length;
@@ -245,9 +270,7 @@ router.get('/tours/:id/published', async (req, res, next) => {
 router.post('/tours/:id/scenes/reorder', async (req, res, next) => {
   try {
     const tourId = req.params.id;
-    if (!(await getTour(tourId))) {
-      return res.status(404).json({ error: 'Tour not found' });
-    }
+    if (!(await requireTourAccess(req, res, tourId))) return;
     const sceneIds = req.body?.sceneIds;
     if (!Array.isArray(sceneIds) || !sceneIds.every((x) => typeof x === 'string')) {
       return res.status(400).json({ error: 'sceneIds must be an array of strings' });
@@ -273,12 +296,7 @@ router.post('/scenes', async (req, res, next) => {
         ? req.body.name.trim()
         : 'New scene';
 
-    if (!tourId) {
-      return res.status(400).json({ error: 'tourId is required' });
-    }
-    if (!(await getTour(tourId))) {
-      return res.status(404).json({ error: 'Tour not found' });
-    }
+    if (!(await requireTourAccess(req, res, tourId))) return;
 
     const scene = await createScene(tourId, name);
     await auditTour(req, 'tour.scene_created', tourId, {
@@ -298,6 +316,10 @@ router.patch('/scenes/:id', async (req, res, next) => {
       return res.status(parsed.status).json({ error: parsed.error });
     }
     const before = await getScene(req.params.id);
+    if (!before) {
+      return res.status(404).json({ error: 'Scene not found' });
+    }
+    if (!(await requireTourAccess(req, res, before.tour_id))) return;
     const scene = await updateScene(req.params.id, parsed.data);
     if (!scene) {
       return res.status(404).json({ error: 'Scene not found' });
@@ -327,6 +349,7 @@ router.delete('/scenes/:id', async (req, res, next) => {
     if (!scene) {
       return res.status(404).json({ error: 'Scene not found' });
     }
+    if (!(await requireTourAccess(req, res, scene.tour_id))) return;
     const published = await getPublishedSnapshot(scene.tour_id);
     const stillLive = (published?.scenes || []).some(
       (item) => item?.image_path && item.image_path === scene.image_path
@@ -371,6 +394,7 @@ router.post('/hotspots', async (req, res, next) => {
     if (!scene || !target) {
       return res.status(404).json({ error: 'Scene not found' });
     }
+    if (!(await requireTourAccess(req, res, scene.tour_id))) return;
     if (scene.tour_id !== target.tour_id) {
       return res.status(400).json({ error: 'Scenes must belong to the same tour' });
     }
@@ -397,6 +421,11 @@ router.patch('/hotspots/:id', async (req, res, next) => {
     if (!existing) {
       return res.status(404).json({ error: 'Hotspot not found' });
     }
+    const ownerScene = await getScene(existing.scene_id);
+    if (!ownerScene) {
+      return res.status(404).json({ error: 'Scene not found' });
+    }
+    if (!(await requireTourAccess(req, res, ownerScene.tour_id))) return;
 
     const body = req.body || {};
     if (body.targetSceneId) {
@@ -438,6 +467,10 @@ router.delete('/hotspots/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Hotspot not found' });
     }
     const scene = await getScene(hotspot.scene_id);
+    if (!scene) {
+      return res.status(404).json({ error: 'Scene not found' });
+    }
+    if (!(await requireTourAccess(req, res, scene.tour_id))) return;
     const target = await getScene(hotspot.target_scene_id);
     const ok = await deleteHotspot(req.params.id);
     if (!ok) {
@@ -459,7 +492,10 @@ router.delete('/hotspots/:id', async (req, res, next) => {
 
 // ─── Panorama upload ───
 
-router.post('/upload', uploadPanorama.single('file'), async (req, res, next) => {
+router.post('/upload', (req, res, next) => {
+  if (!requireTourUser(req, res)) return;
+  next();
+}, uploadPanorama.single('file'), async (req, res, next) => {
   try {
     const sceneId = req.body?.sceneId;
     const file = req.file;
@@ -472,6 +508,7 @@ router.post('/upload', uploadPanorama.single('file'), async (req, res, next) => 
     if (!scene) {
       return res.status(404).json({ error: 'Scene not found' });
     }
+    if (!(await requireTourAccess(req, res, scene.tour_id))) return;
 
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.mimetype)) {

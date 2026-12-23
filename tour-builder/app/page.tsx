@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Tour } from "@/lib/types";
 import { tourFetch } from "@/lib/tourApi";
+import { listenForTourAuth, readTourAuthToken, waitForTourAuth } from "@/lib/tourAuth";
 
 function HomePageContent() {
   const searchParams = useSearchParams();
@@ -19,6 +20,7 @@ function HomePageContent() {
     setLoading(true);
     setError(null);
     try {
+      await waitForTourAuth();
       const res = await tourFetch("/api/tours");
       if (!res.ok) throw new Error("Failed to load tours");
       setTours(await res.json());
@@ -29,6 +31,8 @@ function HomePageContent() {
     }
   }, []);
 
+  useEffect(() => listenForTourAuth(), []);
+
   useEffect(() => {
     load();
   }, [load]);
@@ -37,6 +41,8 @@ function HomePageContent() {
     setCreating(true);
     setError(null);
     try {
+      await waitForTourAuth();
+      if (!readTourAuthToken()) throw new Error("Tour editor requires login");
       const res = await tourFetch("/api/tours", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

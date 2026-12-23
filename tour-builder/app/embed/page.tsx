@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { tourFetch } from '@/lib/tourApi';
-import { listenForTourAuth, waitForTourAuth } from '@/lib/tourAuth';
+import { listenForTourAuth, readTourAuthToken, waitForTourAuth } from '@/lib/tourAuth';
 
 function EmbedInner() {
   const searchParams = useSearchParams();
@@ -19,6 +19,7 @@ function EmbedInner() {
       try {
         await waitForTourAuth();
         if (!alive) return;
+        if (!readTourAuthToken()) throw new Error('Tour editor requires login');
         const res = await tourFetch('/api/tours', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

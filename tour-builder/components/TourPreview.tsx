@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { normalizeScene } from "@/lib/scene-settings";
 import { tourFetch } from "@/lib/tourApi";
+import { listenForTourAuth, waitForTourAuth } from "@/lib/tourAuth";
 import type { Hotspot, PublishedSnapshot, Scene } from "@/lib/types";
 import { TourExperience } from "./TourExperience";
 
@@ -60,8 +61,20 @@ export function TourPreview({ tourId, source }: TourPreviewProps) {
   }, [tourId, source]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (source !== "draft") return undefined;
+    return listenForTourAuth();
+  }, [source]);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (source === "draft") await waitForTourAuth();
+      if (alive) await load();
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [load, source]);
 
   if (error) {
     return (

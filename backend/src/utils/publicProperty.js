@@ -8,6 +8,8 @@
  * raw owner id, which only the detail page needs.
  */
 
+import { normalizeTourLink } from './tourLink.js';
+
 /** Never leaves the server on public endpoints (owner/admin get them via dedicated routes). */
 const INTERNAL_FIELDS = Object.freeze([
   '__v',
@@ -63,6 +65,10 @@ export function toPublicProperty(property, opts = {}) {
     for (const key of LIST_ONLY_STRIP) delete out[key];
   } else if (out.userId && typeof out.userId === 'object') {
     out.userId = pickOwner(out.userId);
+  }
+
+  if (typeof out.tourLink === 'string' && out.tourLink) {
+    out.tourLink = normalizeTourLink(out.tourLink);
   }
 
   return out;

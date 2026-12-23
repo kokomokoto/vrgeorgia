@@ -24,7 +24,7 @@ interface TourEditorProps {
 
 import { VRGEORGIA_TOUR_MESSAGE, getPublicTourUrl } from "@/lib/vrgeorgia";
 import { tourFetch } from "@/lib/tourApi";
-import { listenForTourAuth } from "@/lib/tourAuth";
+import { listenForTourAuth, waitForTourAuth } from "@/lib/tourAuth";
 
 export function TourEditor({ tourId }: TourEditorProps) {
   const searchParams = useSearchParams();
@@ -85,7 +85,14 @@ export function TourEditor({ tourId }: TourEditorProps) {
   );
 
   useEffect(() => {
-    load();
+    let alive = true;
+    (async () => {
+      await waitForTourAuth();
+      if (alive) await load();
+    })();
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourId]);
 

@@ -1,5 +1,5 @@
 const DEFAULT_LOCAL_API = 'http://localhost:5000';
-const PRODUCTION_API = 'https://vrgeorgia-api.onrender.com';
+const PRODUCTION_API = 'https://api.vhome.ge';
 
 function normalizeApiBase(url: string): string {
   return url.trim().replace(/\/$/, '');

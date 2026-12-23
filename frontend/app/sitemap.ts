@@ -28,7 +28,7 @@ function localizedUrl(path: string): string {
 function apiBase(): string {
   const fromEnv = process.env.NEXT_PUBLIC_API_BASE?.trim();
   if (fromEnv) return fromEnv.replace(/\/$/, '');
-  if (process.env.NODE_ENV === 'production') return 'https://vrgeorgia-api.onrender.com';
+  if (process.env.NODE_ENV === 'production') return 'https://api.vhome.ge';
   return 'http://localhost:5000';
 }
 

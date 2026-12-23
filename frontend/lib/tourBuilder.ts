@@ -2,7 +2,7 @@ import { getApiBase } from './config';
 
 /** 3D ტური — API სერვისზე ჩაშენებული UI (ერთი Render სერვისი) */
 const DEFAULT_PRODUCTION_TOUR_BUILDER =
-  'https://vrgeorgia-api.onrender.com';
+  'https://api.vhome.ge';
 
 function normalizeOrigin(url: string): string {
   return url.trim().replace(/\/$/, '');
@@ -50,10 +50,11 @@ function isProductionTourUrl(url: string): boolean {
     const host = new URL(url).hostname;
     return (
       host === 'vrgeorgia-api.onrender.com' ||
+      host === 'api.vhome.ge' ||
       isProductionSiteHostname(host)
     );
   } catch {
-    return /vrgeorgia-api\.onrender\.com/i.test(url);
+    return /vrgeorgia-api\.onrender\.com|api\.vhome\.ge/i.test(url);
   }
 }
 

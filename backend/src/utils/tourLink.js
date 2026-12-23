@@ -3,7 +3,7 @@ export function getTourBuilderPublicBase() {
   const base =
     process.env.TOUR_BUILDER_PUBLIC_URL ||
     process.env.PUBLIC_TOUR_BUILDER_URL ||
-    'https://vrgeorgia-api.onrender.com';
+    'https://api.vhome.ge';
   return base.replace(/\/$/, '');
 }
 

@@ -1,6 +1,6 @@
 import { readTourAuthToken } from "@/lib/tourAuth";
 
-const PRODUCTION_API_BASE = "https://vrgeorgia-api.onrender.com";
+const PRODUCTION_API_BASE = "https://api.vhome.ge";
 
 function isSeparateTourDevServer(): boolean {
   if (typeof window === "undefined") return false;
@@ -59,10 +59,20 @@ export function panoramaProxyUrl(absoluteUrl: string): string {
   return tourApiUrl(`/api/media/raw?${q.toString()}`);
 }
 
-/** ძველი relative `/api/uploads/...` ან სრული URL — viewer-ისთვის (პირდაპირი R2) */
+/** ძველი relative `/api/uploads/...` ან სრული URL — viewer-ისთვის */
 export function resolvePanoramaUrl(imagePath: string | null | undefined): string {
   if (!imagePath) return "";
   if (/^https?:\/\//i.test(imagePath)) {
+    // R2-ის პირდაპირი მისამართი მხოლოდ ნებადართულ origin-ზე იკითხება WebGL-ში.
+    // საცდელ IP-ზე და ახალ ჰოსტზე ბრაუზერი სურათს იმავე სერვერიდან იღებს.
+    try {
+      const host = new URL(imagePath).hostname.toLowerCase();
+      if (host === "media.vhome.ge" || host.endsWith(".r2.dev")) {
+        return panoramaProxyUrl(imagePath);
+      }
+    } catch {
+      return imagePath;
+    }
     return imagePath;
   }
   if (imagePath.startsWith("/api/")) {

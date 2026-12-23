@@ -13,7 +13,7 @@ import type { SiteSocialLinks } from '@/lib/siteSocialLinks';
 
 export { SITE_NAME };
 export const SITE_URL = getSiteUrl();
-export const SITE_API = 'https://vrgeorgia-api.onrender.com';
+export const SITE_API = 'https://api.vhome.ge';
 
 export function propertyTypeLabel(type?: string, lang: SiteLang = DEFAULT_SITE_LANG): string {
   return typeLabelI18n(type, lang);

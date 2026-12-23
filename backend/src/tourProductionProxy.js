@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TOUR_BUILDER_NEXT = path.resolve(__dirname, '..', '..', 'tour-builder', '.next');
 
 const TARGET =
-  (process.env.TOUR_PRODUCTION_ORIGIN || 'https://vrgeorgia-api.onrender.com').replace(
+  (process.env.TOUR_PRODUCTION_ORIGIN || 'https://api.vhome.ge').replace(
     /\/$/,
     ''
   );

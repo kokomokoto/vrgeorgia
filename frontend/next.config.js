@@ -62,6 +62,10 @@ const nextConfig = {
       },
       {
         protocol: 'https',
+        hostname: 'api.vhome.ge',
+      },
+      {
+        protocol: 'https',
         hostname: 'media.vhome.ge',
       },
     ],

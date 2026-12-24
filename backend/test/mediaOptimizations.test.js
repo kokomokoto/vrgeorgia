@@ -1,5 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { MAP_VIEW_MAX_PHOTOS, slimForMapView } from '../src/utils/publicProperty.js';
 import {
@@ -81,6 +84,40 @@ describe('applyTextWatermark', () => {
     const meta = await sharp(out).metadata();
     assert.equal(meta.format, 'jpeg');
   });
+
+  test('bundled font file is present for hosts without system fonts', () => {
+    const fontPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../assets/fonts/LiberationSans-Bold.ttf'
+    );
+    assert.equal(fs.existsSync(fontPath), true);
+    assert.ok(fs.statSync(fontPath).size > 10_000);
+  });
+
+  test('label is real letters, not missing-glyph boxes', async () => {
+    const input = await sharp({
+      create: { width: 800, height: 600, channels: 3, background: '#d8cfc4' },
+    })
+      .jpeg()
+      .toBuffer();
+    const out = await applyTextWatermark(input, { format: 'jpeg' });
+    const { data, info } = await sharp(out)
+      .extract({ left: 8, top: 540, width: 220, height: 52 })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    let dark = 0;
+    let light = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      if (y < 90) dark += 1;
+      if (y > 200) light += 1;
+    }
+    // Boxes are hollow outlines; real letters fill more interior and keep a dark stroke.
+    assert.ok(dark > 80, `expected stroke pixels, got ${dark}`);
+    assert.ok(light > 80, `expected fill pixels, got ${light}`);
+  });
 });
 
 describe('createLimiter', () => {
@@ -115,7 +152,7 @@ describe('variantKeyForSource', () => {
     const a = variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/a.jpg');
     const b = variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/a.jpg?w=1');
     assert.equal(a, b);
-    assert.match(a, /^vrgeorgia\/wm\/v2\/[0-9a-f]{40}\.webp$/);
+    assert.match(a, /^vrgeorgia\/wm\/v3\/[0-9a-f]{40}\.webp$/);
     assert.notEqual(a, variantKeyForSource('https://media.vhome.ge/vrgeorgia/properties/b.jpg'));
   });
 });

@@ -2,6 +2,12 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Watermark became boxes after API host move (REG-015)
+
+- **Seen:** After the API moved to a minimal Ubuntu host, newly generated gallery watermarks showed empty boxes instead of `vhome.ge`. Older copies created on Render stayed readable.
+- **Cause:** `applyTextWatermark` drew SVG `<text>` with `Arial, Helvetica, sans-serif`. The new host had no fontconfig and no Latin fonts, so librsvg painted missing-glyph boxes and those copies were stored on R2.
+- **Fix / Guard:** Bundle Liberation Sans Bold and rasterize the label with sharp `fontfile`. Display copies moved to `wm/v3`. Do not rely on system fonts for watermarks.
+
 ## 2026-12 — Tour drafts were readable and deletable without login (REG-014)
 
 - **Seen:** Production audit found `GET /api/tours` returned every tour, `GET /api/tours/{id}` returned a live draft, and `DELETE /api/tours/{id}` moved a tour to trash with no session

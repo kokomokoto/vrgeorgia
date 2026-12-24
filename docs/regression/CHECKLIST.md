@@ -114,7 +114,7 @@ Agent report values: `pass` | `fail` | `skipped`.
   - Two identical anonymous `GET /api/properties?...&view=map` → second has `X-Cache: HIT`; with `Authorization` there is no `X-Cache`
   - `GET /api/health` shows `memoryMb` and `publicCache` (entries/bytes bounded)
   - `/map` initial load makes **one** `/api/properties` request (no second range fetch without a price/area filter)
-  - Property gallery watermarked photos load from `media.vhome.ge/vrgeorgia/wm/v2/...webp` (direct). `/api/media/watermarked` is fallback/create-only (or `download=1` JPEG).
+  - Property gallery watermarked photos load from `media.vhome.ge/vrgeorgia/wm/v3/...webp` (direct). `/api/media/watermarked` is fallback/create-only (or `download=1` JPEG).
 - **Pass:** All four hold; property photos and 360 still load (REG-002, REG-003)
 - **Guard:** Do not drop `view: 'map'` from map fetches; do not watermark per request with sharp; do not buffer `/api/media/raw`; do not force every gallery img through `/api/media/watermarked`; do not cache responses for requests with `Authorization`
 
@@ -144,6 +144,15 @@ Agent report values: `pass` | `fail` | `skipped`.
 - **Verify:** Logged out, `GET /api/tours`, `GET /api/tours/{id}`, and `DELETE /api/tours/{id}` return 401. `GET /api/tours/{id}/published` and `/v/{id}` still load a published tour. A logged-in owner/admin can open the editor.
 - **Pass:** Draft list/read/write require a valid session and tour access; the public viewer stays public
 - **Guard:** Keep `/api/tours/:id/published` unauthenticated. Editor must wait for the parent login token before calling draft APIs
+
+---
+
+## REG-015 — Watermark text is readable after host change
+
+- **Symptom:** Gallery photos show empty boxes instead of `vhome.ge` in the south-west corner, especially on listings uploaded after the API moved off Render
+- **Verify:** Open a recently uploaded property (`/property/...`). The stored copy under `media.vhome.ge/vrgeorgia/wm/v3/...webp` must show the letters `vhome.ge`, not tofu/boxes. Older listings that already had a good mark must stay readable.
+- **Pass:** Watermark label is readable Latin text on the checked photos
+- **Guard:** Keep the bundled `backend/assets/fonts/LiberationSans-Bold.ttf` and rasterize with sharp `fontfile`. Do not depend on Arial/system fonts or SVG `<text>` alone. Bump `VARIANT_VERSION` when the mark rendering changes so cached copies are not reused
 
 ---
 

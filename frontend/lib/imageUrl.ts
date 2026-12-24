@@ -13,7 +13,7 @@ export type ResolvePropertyImageOptions = {
 };
 
 /** Must match backend `VARIANT_VERSION` in watermarkVariants.js */
-const WM_VARIANT_VERSION = 'v2';
+const WM_VARIANT_VERSION = 'v3';
 const WM_VARIANT_FOLDER = `vrgeorgia/wm/${WM_VARIANT_VERSION}`;
 
 /** Must match backend `DERIVED_VARIANT_VERSION` / presets in imageVariants.js */
@@ -209,7 +209,7 @@ export const PROPERTY_CARD_SIZES = '(max-width: 640px) 100vw, (max-width: 1024px
 
 /**
  * ობიექტის ფოტოს URL — Cloudflare R2 WebP derived (+ optional CF Image Resizing).
- * watermark: true → პირდაპირი R2 wm/v2 WebP (API მხოლოდ fallback / download).
+ * watermark: true → პირდაპირი R2 wm/v3 WebP (API მხოლოდ fallback / download).
  * 360° / original — სუფთა master.
  */
 export function resolvePropertyImageUrl(

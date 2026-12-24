@@ -12,7 +12,7 @@ import { isR2Configured, uploadBufferToR2 } from './r2Media.js';
 import { WATERMARK_DISPLAY_MAX_DIMENSION, applyTextWatermark } from './watermarkMedia.js';
 
 /** Bump when the watermark look, format, or size changes so old copies are not reused. */
-export const VARIANT_VERSION = 'v2';
+export const VARIANT_VERSION = 'v3';
 const VARIANT_FOLDER = `vrgeorgia/wm/${VARIANT_VERSION}`;
 const VARIANT_EXT = 'webp';
 const VARIANT_CONTENT_TYPE = 'image/webp';

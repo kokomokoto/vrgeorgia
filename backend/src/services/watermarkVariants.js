@@ -8,7 +8,7 @@
  * later request is a redirect to the CDN-served file.
  */
 import crypto from 'node:crypto';
-import { isR2Configured, uploadBufferToR2 } from './r2Media.js';
+import { getR2ObjectByUrl, isR2Configured, keyFromPublicUrl, uploadBufferToR2 } from './r2Media.js';
 import { WATERMARK_DISPLAY_MAX_DIMENSION, applyTextWatermark } from './watermarkMedia.js';
 
 /** Bump when the watermark look, format, or size changes so old copies are not reused. */
@@ -105,6 +105,17 @@ async function variantExists(publicUrl) {
  * @param {string} sourceUrl
  */
 export async function fetchSourceImage(sourceUrl) {
+  if (keyFromPublicUrl(sourceUrl)) {
+    try {
+      const stored = await getR2ObjectByUrl(sourceUrl);
+      if (stored?.buffer?.length) return stored.buffer;
+    } catch (err) {
+      const missing = err?.name === 'NoSuchKey' || err?.$metadata?.httpStatusCode === 404;
+      if (!missing) {
+        console.error('R2 source read failed:', err?.message || err);
+      }
+    }
+  }
   const upstream = await fetch(sourceUrl, { signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS) });
   if (!upstream.ok) {
     const err = new Error(`source ${upstream.status}`);

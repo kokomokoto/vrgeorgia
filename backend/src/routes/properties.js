@@ -806,7 +806,10 @@ router.get(
 
     const properties = rows.map((p) => {
       const { editDraft, ...rest } = p;
-      return { ...rest, hasEditDraft: Boolean(editDraft), urlKey: buildPropertyUrlKey(p) };
+      return toPublicProperty(
+        { ...rest, hasEditDraft: Boolean(editDraft), urlKey: buildPropertyUrlKey(p) },
+        { view: 'list', isOwner: true }
+      );
     });
     res.json({ properties, total, totalAll });
   }
@@ -1322,7 +1325,7 @@ router.get(
     const urlKey = buildPropertyUrlKey(property);
     const translated = toPublicProperty(
       { ...applyTranslation(property, lang), urlKey },
-      { view: 'detail', isOwner }
+      { view: 'detail', isOwner, shareToken: isOwner ? property.shareToken : shareParam }
     );
     res.json({ property: translated });
   }

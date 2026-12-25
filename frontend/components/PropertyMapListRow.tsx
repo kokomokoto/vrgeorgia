@@ -80,7 +80,7 @@ export function PropertyMapListRow({
               className="h-full w-full object-cover"
               onError={(e) => {
                 if (!isPanoramaPhoto(img, p.panoramaPhotos)) {
-                  handleDerivedImgError(e, resolveImageUrl(img), 'w400');
+                  handleDerivedImgError(e, img, 'w400');
                 }
               }}
             />

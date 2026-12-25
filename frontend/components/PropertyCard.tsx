@@ -68,7 +68,7 @@ export function PropertyCard({
       img.onerror = () => {
         if (!isPanorama && thumb !== master && img.dataset.derFb !== '1') {
           img.onerror = finish;
-          handleDerivedImgError({ currentTarget: img }, master, 'w400');
+          handleDerivedImgError({ currentTarget: img }, photos[index], 'w400');
           return;
         }
         finish();

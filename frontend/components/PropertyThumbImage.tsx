@@ -37,7 +37,6 @@ export function PropertyThumbImage({
   draggable = false,
 }: PropertyThumbImageProps) {
   const isPanorama = isPanoramaPhoto(photo, panoramaPhotos);
-  const master = resolveImageUrl(photo);
   const src = resolveImageUrl(photo, isPanorama ? undefined : 'thumb', { isPanorama });
 
   return (
@@ -55,7 +54,7 @@ export function PropertyThumbImage({
       className={className}
       draggable={draggable}
       onError={(e) => {
-        if (!isPanorama) handleDerivedImgError(e, master, 'w400');
+        if (!isPanorama) handleDerivedImgError(e, photo, 'w400');
       }}
     />
   );

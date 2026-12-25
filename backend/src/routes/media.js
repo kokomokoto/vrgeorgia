@@ -13,6 +13,12 @@ import {
   presetById,
   presetByWidth,
 } from '../services/imageVariants.js';
+import {
+  getR2ObjectStreamByUrl,
+  isPropertyOriginalUrl,
+  keyFromPublicUrl,
+} from '../services/r2Media.js';
+import { Property } from '../models/Property.js';
 
 const router = express.Router();
 
@@ -34,22 +40,44 @@ export function isAllowedMediaUrl(raw) {
 
 const LONG_CACHE = 'public, max-age=86400, stale-while-revalidate=604800';
 
-/**
- * GET /api/media/raw?url=<absolute media url>
- * Same-origin / CORS-friendly stream for WebGL 360 viewers (Photo Sphere).
- * R2 public host often has no CORS — browser fetch from the SPA fails without this.
- * Streamed, not buffered: a 10 MB panorama must not sit in API memory per viewer.
- */
-router.get('/media/raw', async (req, res) => {
-  const url = String(req.query.url || '').trim();
-  if (!url || !isAllowedMediaUrl(url)) {
-    return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+function normalizeMediaUrl(url) {
+  try {
+    const u = new URL(url);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return String(url || '').trim();
   }
+}
+
+async function isStoredPanoramaUrl(url) {
+  const normalized = normalizeMediaUrl(url);
+  const found = await Property.findOne({
+    $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }],
+    panoramaPhotos: { $in: [url, normalized] },
+  })
+    .select('_id')
+    .lean();
+  return Boolean(found);
+}
+
+async function streamMediaUrl(req, res, url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120_000);
   timeout.unref?.();
   res.on('close', () => controller.abort());
   try {
+    if (keyFromPublicUrl(url)) {
+      const stored = await getR2ObjectStreamByUrl(url);
+      if (!stored?.body) {
+        return res.status(404).json({ message: 'მედია ვერ მოიძებნა' });
+      }
+      res.setHeader('Content-Type', stored.contentType || 'image/jpeg');
+      if (stored.contentLength) res.setHeader('Content-Length', String(stored.contentLength));
+      res.setHeader('Cache-Control', LONG_CACHE);
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      await pipeline(stored.body, res);
+      return;
+    }
     const upstream = await fetch(url, { signal: controller.signal });
     if (!upstream.ok || !upstream.body) {
       return res.status(502).json({ message: `წყარო ${upstream.status}` });
@@ -62,15 +90,84 @@ router.get('/media/raw', async (req, res) => {
     await pipeline(Readable.fromWeb(upstream.body), res);
   } catch (err) {
     if (res.headersSent) {
-      if (!controller.signal.aborted) console.error('GET /api/media/raw stream:', err?.message || err);
+      if (!controller.signal.aborted) console.error('media stream:', err?.message || err);
       res.destroy();
       return;
     }
-    console.error('GET /api/media/raw:', err);
+    console.error('media stream:', err);
     res.status(500).json({ message: err?.message || 'მედია ვერ ჩაიტვირთა' });
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * GET /api/media/raw?url=<absolute media url>
+ * Same-origin / CORS-friendly stream. Listing masters are refused here;
+ * panoramas use /api/media/panorama.
+ */
+router.get('/media/raw', async (req, res) => {
+  const url = String(req.query.url || '').trim();
+  if (!url || !isAllowedMediaUrl(url)) {
+    return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+  }
+  if (isPropertyOriginalUrl(url)) {
+    return res.status(403).json({ message: 'ორიგინალი ფოტო დახურულია' });
+  }
+  return streamMediaUrl(req, res, url);
+});
+
+/**
+ * GET /api/media/panorama?url=<absolute media url>
+ * Streams a stored 360 master for the viewer. Ordinary listing photos are refused.
+ */
+router.get('/media/panorama', async (req, res) => {
+  const propertyId = String(req.query.propertyId || '').trim();
+  const indexRaw = String(req.query.index || '').trim();
+  let url = String(req.query.url || '').trim();
+
+  try {
+    if (propertyId && indexRaw !== '') {
+      const index = Number(indexRaw);
+      if (!/^[a-fA-F0-9]{24}$/.test(propertyId) || !Number.isInteger(index) || index < 0) {
+        return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+      }
+      const property = await Property.findById(propertyId)
+        .select('photos panoramaPhotos deletedAt listingVisibility shareToken status')
+        .lean();
+      if (!property || property.deletedAt) {
+        return res.status(404).json({ message: 'მედია ვერ მოიძებნა' });
+      }
+      const visibility = property.listingVisibility || 'public';
+      const shareParam = String(req.query.t || '').trim();
+      if (visibility === 'private') {
+        return res.status(404).json({ message: 'მედია ვერ მოიძებნა' });
+      }
+      if (visibility === 'unlisted') {
+        const tokenOk = property.shareToken && shareParam && shareParam === property.shareToken;
+        if (!tokenOk) return res.status(404).json({ message: 'მედია ვერ მოიძებნა' });
+      }
+      const photo = Array.isArray(property.photos) ? property.photos[index] : '';
+      const panoramas = Array.isArray(property.panoramaPhotos) ? property.panoramaPhotos : [];
+      const photoKey = normalizeMediaUrl(photo);
+      const isPano = panoramas.some((p) => p === photo || normalizeMediaUrl(p) === photoKey);
+      if (!photo || !isPano || !isPropertyOriginalUrl(photo)) {
+        return res.status(403).json({ message: 'ორიგინალი ფოტო დახურულია' });
+      }
+      url = photo;
+    } else {
+      if (!url || !isAllowedMediaUrl(url) || !isPropertyOriginalUrl(url)) {
+        return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+      }
+      if (!(await isStoredPanoramaUrl(url))) {
+        return res.status(403).json({ message: 'ორიგინალი ფოტო დახურულია' });
+      }
+    }
+  } catch (err) {
+    console.error('GET /api/media/panorama lookup:', err?.message || err);
+    return res.status(500).json({ message: 'პანორამა ვერ ჩაიტვირთა' });
+  }
+  return streamMediaUrl(req, res, url);
 });
 
 /**
@@ -80,6 +177,9 @@ router.get('/media/raw', async (req, res) => {
 router.get('/media/variant', async (req, res) => {
   const url = String(req.query.url || '').trim();
   if (!url || !isAllowedMediaUrl(url)) {
+    return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+  }
+  if (!isPropertyOriginalUrl(url)) {
     return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
   }
   const preset =
@@ -120,6 +220,9 @@ router.get('/media/variant', async (req, res) => {
 router.get('/media/watermarked', async (req, res) => {
   const url = String(req.query.url || '').trim();
   if (!url || !isAllowedMediaUrl(url)) {
+    return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+  }
+  if (!isPropertyOriginalUrl(url)) {
     return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
   }
   const asDownload = ['1', 'true', 'yes'].includes(

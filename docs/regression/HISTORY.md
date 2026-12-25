@@ -2,6 +2,18 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Original listing photos were publicly downloadable (REG-017)
+
+- **Seen:** A site review found master photo URLs such as `https://media.vhome.ge/vrgeorgia/properties/...` open without a watermark. The same files were also reachable on the bucket `r2.dev` URL
+- **Cause:** Public property APIs returned the R2 master URLs, and the bucket custom domain plus public development URL served those objects to anyone
+- **Fix / Guard:** Public responses rewrite listing photos to watermarked or derived copies. Masters are read with R2 credentials only. Panoramas stream through `/api/media/panorama`. Close public GET of `vrgeorgia/properties/` and disable the `r2.dev` URL
+
+## 2026-12 — Language cookie redirected to localhost after Hetzner move (REG-016)
+
+- **Seen:** After the frontend moved to Hetzner, a visitor with `vh_lang=en` who opened `https://vhome.ge/` was redirected to `https://localhost:3000/en`
+- **Cause:** Middleware built the redirect from `request.nextUrl`, and the standalone Node server's URL is the local listen address behind nginx
+- **Fix / Guard:** Build public redirects from `Host` / `X-Forwarded-Host` and `X-Forwarded-Proto`. Do not use `request.nextUrl` for absolute redirect URLs on the self-hosted frontend
+
 ## 2026-12 — Watermark became boxes after API host move (REG-015)
 
 - **Seen:** After the API moved to a minimal Ubuntu host, newly generated gallery watermarks showed empty boxes instead of `vhome.ge`. Older copies created on Render stayed readable.

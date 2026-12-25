@@ -219,7 +219,7 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
               key={displayUrl}
               src={displayUrl}
               alt={`Photo ${index + 1}`}
-              watermarkSourceUrl={is360 ? undefined : resolveImageUrl(photoUrl)}
+              watermarkSourceUrl={is360 ? undefined : photoUrl}
               onSwipeLeft={lightboxGoNext}
               onSwipeRight={lightboxGoPrev}
               onBackgroundClick={onClose}
@@ -252,7 +252,7 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
                   className="h-full w-full object-cover"
                   onError={(e) => {
                     if (!isPanoramaPhoto(p, panoramaPhotos)) {
-                      handleWatermarkImgError(e, resolveImageUrl(p));
+                      handleWatermarkImgError(e, p);
                     }
                   }}
                 />
@@ -811,7 +811,7 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
             // the rest mount once the background preloader has them cached.
             if (!active && !loadedGalleryPhotos.has(photo)) return null;
             const src = resolveGalleryPhotoUrl(photo, property.panoramaPhotos);
-            const masterSrc = resolveImageUrl(photo);
+            const masterSrc = photo;
             const useWmFallback = !isPanoramaPhoto(photo, property.panoramaPhotos);
             const onWmError = (e: React.SyntheticEvent<HTMLImageElement>) => {
               if (useWmFallback) handleWatermarkImgError(e, masterSrc);
@@ -1161,7 +1161,7 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
                   alt={`Photo ${idx + 1}`}
                   className={`h-[140px] sm:h-[180px] w-auto rounded-lg ${is360Thumb ? 'object-contain bg-slate-900 min-w-[200px]' : 'object-cover'}`}
                   onError={(e) => {
-                    if (!is360Thumb) handleWatermarkImgError(e, resolveImageUrl(p));
+                    if (!is360Thumb) handleWatermarkImgError(e, p);
                   }}
                 />
                 {is360Thumb && (

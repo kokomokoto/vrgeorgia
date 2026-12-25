@@ -1,4 +1,5 @@
 import { getApiBase } from './config';
+import { isPropertyOriginalUrl } from './imageUrl';
 
 /** equirectangular პანორამა ჩვეულებრივ 2:1 (არა 16:9 ≈ 1.78) */
 export function isEquirectangularAspect(width: number, height: number): boolean {
@@ -47,17 +48,24 @@ export function panoramaProxyUrl(absoluteUrl: string): string {
   }
   if (!isR2Public) return absoluteUrl;
   // Already proxied — avoid nesting.
-  if (absoluteUrl.includes('/api/media/raw?')) return absoluteUrl;
+  if (absoluteUrl.includes('/api/media/panorama?') || absoluteUrl.includes('/api/media/raw?')) {
+    return absoluteUrl;
+  }
   const q = new URLSearchParams({ url: absoluteUrl });
-  return `${getApiBase()}/api/media/raw?${q.toString()}`;
+  return `${getApiBase()}/api/media/panorama?${q.toString()}`;
 }
 
 /**
- * 360° viewer-ისთვის URL-ები (პირველი = ოპტიმალური ზომა WebGL-ისთვის).
- * პირდაპირი media.vhome.ge (R2 CORS ჩართულია) + proxy fallback.
+ * 360° viewer-ისთვის URL-ები.
+ * Listing masters are closed on R2, so property panoramas load through the API proxy.
  */
 export function getPanoramaViewerUrls(src: string): string[] {
   if (!src) return [];
+  if (src.includes('/api/media/panorama') || src.includes('/api/media/raw')) return [src];
+  if (isPropertyOriginalUrl(src)) {
+    const proxied = panoramaProxyUrl(src);
+    return proxied ? [proxied] : [];
+  }
   const out: string[] = [];
   const resizeOn = ['1', 'true', 'yes'].includes(
     (process.env.NEXT_PUBLIC_CF_IMAGE_RESIZE || '').trim().toLowerCase()
@@ -67,7 +75,6 @@ export function getPanoramaViewerUrls(src: string): string[] {
   if (resizeOn && origin && r2Base && src.startsWith(r2Base)) {
     out.push(`${origin}/cdn-cgi/image/width=2048,height=1024,fit=scale-down,format=jpg,quality=80/${src}`);
   }
-  // Prefer direct R2 — bucket CORS allows site/tour origins.
   if (!out.includes(src)) out.push(src);
   const proxied = panoramaProxyUrl(src);
   if (proxied && proxied !== src && !out.includes(proxied)) out.push(proxied);

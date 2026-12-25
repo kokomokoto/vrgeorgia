@@ -9,6 +9,7 @@
  */
 
 import { normalizeTourLink } from './tourLink.js';
+import { rewritePublicPropertyPhotos } from './publicPhotoUrls.js';
 
 /** Never leaves the server on public endpoints (owner/admin get them via dedicated routes). */
 const INTERNAL_FIELDS = Object.freeze([
@@ -42,7 +43,7 @@ function pickOwner(owner) {
 
 /**
  * @param {object} property lean property (already translated / urlKey'd)
- * @param {{ view?: 'list'|'detail', isOwner?: boolean }} [opts]
+ * @param {{ view?: 'list'|'detail', isOwner?: boolean, shareToken?: string }} [opts]
  */
 export function toPublicProperty(property, opts = {}) {
   if (!property || typeof property !== 'object') return property;
@@ -70,6 +71,8 @@ export function toPublicProperty(property, opts = {}) {
   if (typeof out.tourLink === 'string' && out.tourLink) {
     out.tourLink = normalizeTourLink(out.tourLink);
   }
+
+  rewritePublicPropertyPhotos(out, { view, shareToken: opts.shareToken, isOwner });
 
   return out;
 }

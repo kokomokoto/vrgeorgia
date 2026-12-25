@@ -4,7 +4,7 @@
  * at the edge — not here.
  */
 import { randomUUID } from 'crypto';
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 
 function required(name) {
   const v = process.env[name]?.trim();
@@ -42,10 +42,82 @@ function publicBase() {
   return required('R2_PUBLIC_BASE_URL').replace(/\/$/, '');
 }
 
-function keyFromPublicUrl(url) {
-  const base = publicBase();
-  if (!url || !url.startsWith(base + '/')) return null;
-  return decodeURIComponent(url.slice(base.length + 1).split('?')[0]);
+export function keyFromPublicUrl(url) {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const base = process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/$/, '');
+    if (base && url.startsWith(base + '/')) {
+      return decodeURIComponent(url.slice(base.length + 1).split('?')[0]);
+    }
+    if (parsed.hostname.endsWith('.r2.dev')) {
+      return decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Listing masters live under vrgeorgia/properties/ and must not be fetched anonymously. */
+export function isPropertyOriginalUrl(url) {
+  const key = keyFromPublicUrl(url);
+  return Boolean(key && key.startsWith('vrgeorgia/properties/'));
+}
+
+async function bodyToBuffer(body) {
+  if (!body) return Buffer.alloc(0);
+  if (Buffer.isBuffer(body)) return body;
+  if (typeof body.transformToByteArray === 'function') {
+    return Buffer.from(await body.transformToByteArray());
+  }
+  const chunks = [];
+  for await (const chunk of body) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Read an object with bucket credentials. Works after the public URL is closed.
+ * @param {string} imageUrl
+ * @returns {Promise<{ buffer: Buffer, contentType: string, contentLength: number } | null>}
+ */
+export async function getR2ObjectByUrl(imageUrl) {
+  const key = keyFromPublicUrl(imageUrl);
+  if (!key || !isR2Configured()) return null;
+  const out = await getClient().send(
+    new GetObjectCommand({
+      Bucket: required('R2_BUCKET'),
+      Key: key,
+    })
+  );
+  const buffer = await bodyToBuffer(out.Body);
+  return {
+    buffer,
+    contentType: out.ContentType || 'application/octet-stream',
+    contentLength: Number(out.ContentLength) || buffer.length,
+  };
+}
+
+/**
+ * Stream an object with bucket credentials.
+ * @param {string} imageUrl
+ * @returns {Promise<{ body: import('stream').Readable, contentType: string, contentLength?: number } | null>}
+ */
+export async function getR2ObjectStreamByUrl(imageUrl) {
+  const key = keyFromPublicUrl(imageUrl);
+  if (!key || !isR2Configured()) return null;
+  const out = await getClient().send(
+    new GetObjectCommand({
+      Bucket: required('R2_BUCKET'),
+      Key: key,
+    })
+  );
+  if (!out.Body) return null;
+  return {
+    body: out.Body,
+    contentType: out.ContentType || 'application/octet-stream',
+    contentLength: out.ContentLength,
+  };
 }
 
 /**

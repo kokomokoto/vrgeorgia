@@ -40,7 +40,7 @@ Agent report values: `pass` | `fail` | `skipped`.
 - **Symptom:** Panorama cannot be loaded / tour blank
 - **Verify:** Open a property (or tour-builder scene) with panorama; PSV/tour loads the image
 - **Pass:** Panorama texture loads (no CORS/WebGL load error)
-- **Guard:** Prefer direct `media.vhome.ge` (R2 CORS for site/tour origins). Keep `/api/media/raw` only as fallback if CORS regresses
+- **Guard:** Listing panoramas load through `/api/media/panorama` because master files under `vrgeorgia/properties/` are closed. Tour scenes may still use their own public tour URLs. Do not reopen `/api/media/raw` for listing masters
 
 ---
 
@@ -153,6 +153,24 @@ Agent report values: `pass` | `fail` | `skipped`.
 - **Verify:** Open a recently uploaded property (`/property/...`). The stored copy under `media.vhome.ge/vrgeorgia/wm/v3/...webp` must show the letters `vhome.ge`, not tofu/boxes. Older listings that already had a good mark must stay readable.
 - **Pass:** Watermark label is readable Latin text on the checked photos
 - **Guard:** Keep the bundled `backend/assets/fonts/LiberationSans-Bold.ttf` and rasterize with sharp `fontfile`. Do not depend on Arial/system fonts or SVG `<text>` alone. Bump `VARIANT_VERSION` when the mark rendering changes so cached copies are not reused
+
+---
+
+## REG-016 — Language cookie redirect stays on the public host
+
+- **Symptom:** After choosing English or Russian, opening `https://vhome.ge/` or `/map` redirects to `https://localhost:3000/en...` and the page fails
+- **Verify:** `GET https://vhome.ge/map` with `Cookie: vh_lang=en` and a browser User-Agent. `Location` must be `https://vhome.ge/en/map`, never localhost
+- **Pass:** Redirect host is `vhome.ge` and the localized page returns 200
+- **Guard:** Middleware redirects must use `Host` / `X-Forwarded-Host`, not `request.nextUrl`, because the Node server listens on `127.0.0.1:3000` behind nginx
+
+---
+
+## REG-017 — Original listing photos are not publicly downloadable
+
+- **Symptom:** Anyone can open `https://media.vhome.ge/vrgeorgia/properties/...` or the R2 `r2.dev` URL and download a listing photo without the watermark
+- **Verify:** `GET /api/properties/:id` and the property HTML must not contain `/vrgeorgia/properties/`. Direct GET of a known master URL on `media.vhome.ge` and on the bucket `r2.dev` host must fail. Gallery photos still load from `wm/v3`, cards from `derived/v1`, and 360 from `/api/media/panorama`
+- **Pass:** Master URLs are absent from public responses and return a non-200; watermarked gallery, card thumbs, and 360 still load
+- **Guard:** Keep masters readable only with R2 credentials. Public API rewrites `photos` / `panoramaPhotos`. `/api/media/raw` must refuse listing masters. Do not re-enable the bucket public development URL
 
 ---
 

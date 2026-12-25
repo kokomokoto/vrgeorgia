@@ -48,6 +48,34 @@ export function isR2MediaUrl(url: string): boolean {
   return Boolean(base && url.startsWith(base));
 }
 
+/** Master listing file on R2. Public pages must not load this URL. */
+export function isPropertyOriginalUrl(url: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname.replace(/^\/+/, '');
+    if (!path.startsWith('vrgeorgia/properties/')) return false;
+    const base = r2PublicBase();
+    if (base && url.startsWith(`${base}/`)) return true;
+    return parsed.hostname === 'media.vhome.ge' || parsed.hostname.endsWith('.r2.dev');
+  } catch {
+    return false;
+  }
+}
+
+/** Already a public display copy (watermark, derived, or API media proxy). */
+export function isPublicDisplayMediaUrl(url: string): boolean {
+  if (!url) return false;
+  return (
+    url.includes('/vrgeorgia/wm/') ||
+    url.includes('/vrgeorgia/derived/') ||
+    url.includes('/api/media/panorama') ||
+    url.includes('/api/media/watermarked') ||
+    url.includes('/api/media/variant') ||
+    url.includes('/api/media/raw')
+  );
+}
+
 /**
  * Cloudflare Image Resizing URL.
  * Disabled unless NEXT_PUBLIC_CF_IMAGE_RESIZE=1 — otherwise return the original
@@ -109,6 +137,7 @@ export function cloudinaryWatermarkedDownloadUrl(path: string | null | undefined
   const base = resolveBaseUrl(path);
   if (!base) return '';
   if (!base.startsWith('http')) return base;
+  if (!isPropertyOriginalUrl(base)) return base;
   return watermarkApiUrl(base, true);
 }
 
@@ -124,7 +153,13 @@ export function handleWatermarkImgError(
   if (!sourceAbsoluteUrl || img.dataset.wmFb === '1') return;
   if (img.src.includes('/api/media/watermarked')) return;
   img.dataset.wmFb = '1';
-  img.src = watermarkApiUrl(sourceAbsoluteUrl, false);
+  if (isPropertyOriginalUrl(sourceAbsoluteUrl)) {
+    img.src = watermarkApiUrl(sourceAbsoluteUrl, false);
+    return;
+  }
+  if (isPublicDisplayMediaUrl(sourceAbsoluteUrl)) {
+    img.src = sourceAbsoluteUrl;
+  }
 }
 
 export type DerivedPresetId = 'w400' | 'w800' | 'w1600';
@@ -168,11 +203,10 @@ export function handleDerivedImgError(
   const img = event.currentTarget;
   if (!sourceAbsoluteUrl || img.dataset.derFb === '1') return;
   img.dataset.derFb = '1';
-  img.src = sourceAbsoluteUrl;
-  if (typeof Image !== 'undefined') {
-    const warm = new Image();
-    warm.src = derivedVariantApiUrl(sourceAbsoluteUrl, presetId);
+  if (isPublicDisplayMediaUrl(sourceAbsoluteUrl) || !isPropertyOriginalUrl(sourceAbsoluteUrl)) {
+    return;
   }
+  img.src = derivedVariantApiUrl(sourceAbsoluteUrl, presetId);
 }
 
 /**
@@ -183,9 +217,9 @@ export function propertyThumbSrcSet(
   options?: ResolvePropertyImageOptions
 ): string | undefined {
   const base = resolveBaseUrl(path);
-  if (!base || options?.isPanorama) return undefined;
+  if (!base || options?.isPanorama || isPublicDisplayMediaUrl(base)) return undefined;
 
-  if (isR2MediaUrl(base)) {
+  if (isR2MediaUrl(base) && isPropertyOriginalUrl(base)) {
     const w400 = directDerivedDisplayUrl(base, 'w400');
     const w800 = directDerivedDisplayUrl(base, 'w800');
     if (w400 && w800) return `${w400} 400w, ${w800} 800w`;
@@ -210,7 +244,7 @@ export const PROPERTY_CARD_SIZES = '(max-width: 640px) 100vw, (max-width: 1024px
 /**
  * ობიექტის ფოტოს URL — Cloudflare R2 WebP derived (+ optional CF Image Resizing).
  * watermark: true → პირდაპირი R2 wm/v3 WebP (API მხოლოდ fallback / download).
- * 360° / original — სუფთა master.
+ * Listing masters are never returned for display.
  */
 export function resolvePropertyImageUrl(
   path: string | null | undefined,
@@ -218,7 +252,22 @@ export function resolvePropertyImageUrl(
   options?: ResolvePropertyImageOptions
 ): string {
   const base = resolveBaseUrl(path);
-  if (!base || options?.isPanorama || variant === 'original') {
+  if (!base) return base;
+  if (isPublicDisplayMediaUrl(base)) return base;
+
+  if (options?.isPanorama) {
+    return isPropertyOriginalUrl(base) ? panoramaDisplayUrl(base) : base;
+  }
+
+  if (isPropertyOriginalUrl(base)) {
+    if (variant === 'thumb' || (variant === 'large' && options?.watermark !== true)) {
+      const derived = directDerivedDisplayUrl(base, derivedPresetForVariant(variant === 'thumb' ? 'thumb' : 'large'));
+      if (derived && options?.watermark !== true) return derived;
+    }
+    return watermarkedDisplayUrl(base);
+  }
+
+  if (variant === 'original') {
     return base;
   }
 
@@ -236,4 +285,10 @@ export function resolvePropertyImageUrl(
   }
 
   return base;
+}
+
+function panoramaDisplayUrl(absoluteUrl: string): string {
+  if (!absoluteUrl || absoluteUrl.includes('/api/media/panorama')) return absoluteUrl;
+  const q = new URLSearchParams({ url: absoluteUrl });
+  return `${getApiBase()}/api/media/panorama?${q.toString()}`;
 }

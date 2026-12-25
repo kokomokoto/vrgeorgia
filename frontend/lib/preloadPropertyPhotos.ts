@@ -1,4 +1,5 @@
 import {
+  isPropertyOriginalUrl,
   resolvePropertyImageUrl,
   watermarkApiUrl,
   type PropertyImageVariant,
@@ -30,7 +31,7 @@ export function preloadImageUrl(url: string, sourceAbsoluteUrl?: string): Promis
     img.onerror = () => {
       if (
         sourceAbsoluteUrl &&
-        sourceAbsoluteUrl.startsWith('http') &&
+        isPropertyOriginalUrl(sourceAbsoluteUrl) &&
         !url.includes('/api/media/watermarked')
       ) {
         const api = watermarkApiUrl(sourceAbsoluteUrl, false);
@@ -94,7 +95,7 @@ export function startPropertyGalleryPreload(
     };
     img.onload = done;
     img.onerror = () => {
-      if (source && !url.includes('/api/media/watermarked')) {
+      if (source && isPropertyOriginalUrl(source) && !url.includes('/api/media/watermarked')) {
         const retry = new Image();
         retry.onload = done;
         retry.onerror = done;

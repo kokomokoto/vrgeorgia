@@ -20,6 +20,19 @@ import {
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
 
+/** Absolute URL on the public host. Behind nginx, nextUrl is the local Node origin. */
+function publicUrl(request: NextRequest, pathname: string, search = request.nextUrl.search): URL {
+  const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host)
+    .split(',')[0]
+    .trim();
+  const proto = (request.headers.get('x-forwarded-proto') || request.nextUrl.protocol.replace(':', ''))
+    .split(',')[0]
+    .trim();
+  const url = new URL(pathname || '/', `${proto}://${host}`);
+  url.search = search;
+  return url;
+}
+
 /* ------------------------------------------------------------------ */
 /* Content-Security-Policy                                             */
 /* ------------------------------------------------------------------ */
@@ -124,9 +137,7 @@ export async function middleware(request: NextRequest) {
     !SOCIAL_CRAWLER_USER_AGENT.test(userAgent) &&
     request.method === 'GET'
   ) {
-    const dest = request.nextUrl.clone();
-    dest.pathname = localizePath(cleanPath, cookieLang);
-    return NextResponse.redirect(dest, 307);
+    return NextResponse.redirect(publicUrl(request, localizePath(cleanPath, cookieLang)), 307);
   }
 
   const lang: SiteLang = prefixLang ?? cookieLang ?? DEFAULT_SITE_LANG;
@@ -147,10 +158,10 @@ export async function middleware(request: NextRequest) {
     const property = await fetchPropertyForShareMetadata(id, lang);
     const canonicalId = property ? canonicalPropertyPathId(id, property) : '';
     if (property && canonicalId && canonicalId !== id) {
-      const dest = request.nextUrl.clone();
-      dest.pathname = localizePath(`/property/${canonicalId}`, lang);
-      dest.search = '';
-      return NextResponse.redirect(dest, 308);
+      return NextResponse.redirect(
+        publicUrl(request, localizePath(`/property/${canonicalId}`, lang), ''),
+        308
+      );
     }
     const html = buildPropertyShareCrawlerHtml(id, property, lang);
     return new NextResponse(html, {
@@ -171,14 +182,9 @@ export async function middleware(request: NextRequest) {
 
   /* ---------- 4. Serve (rewrite away the language prefix) ---------- */
   let response: NextResponse;
-  if (prefixLang) {
-    const url = request.nextUrl.clone();
-    url.pathname = cleanPath;
-    url.search = search;
-    response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-  } else {
-    response = NextResponse.next({ request: { headers: requestHeaders } });
-  }
+  // Language prefixes are stripped by next.config rewrites. A middleware
+  // rewrite to the local HTTP origin drops x-site-lang behind nginx HTTPS.
+  response = NextResponse.next({ request: { headers: requestHeaders } });
 
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('Content-Language', lang);

@@ -71,9 +71,16 @@ const nextConfig = {
     ],
   },
   async rewrites() {
-    if (process.env.NODE_ENV === 'production') return [];
+    const language = [
+      { source: '/en', destination: '/' },
+      { source: '/en/:path*', destination: '/:path*' },
+      { source: '/ru', destination: '/' },
+      { source: '/ru/:path*', destination: '/:path*' },
+    ];
+    if (process.env.NODE_ENV === 'production') return language;
     const api = 'http://127.0.0.1:5000';
     return [
+      ...language,
       { source: '/api/:path*', destination: `${api}/api/:path*` },
       { source: '/uploads/:path*', destination: `${api}/uploads/:path*` },
       { source: '/v/:path*', destination: `${api}/v/:path*` },

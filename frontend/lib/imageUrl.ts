@@ -145,6 +145,15 @@ export function cloudinaryWatermarkedDownloadUrl(path: string | null | undefined
  * If direct R2 wm URL 404s, swap <img> to API (generate + 302 to R2).
  * Pass the original master media URL (not the wm URL).
  */
+/** SSR can miss the error event if the image fails before hydration. */
+export function recoverMissedWatermarkError(
+  img: HTMLImageElement | null,
+  sourceAbsoluteUrl: string
+): void {
+  if (!img || !img.complete || img.naturalWidth > 0) return;
+  handleWatermarkImgError({ currentTarget: img }, sourceAbsoluteUrl);
+}
+
 export function handleWatermarkImgError(
   event: { currentTarget: HTMLImageElement },
   sourceAbsoluteUrl: string
@@ -153,12 +162,17 @@ export function handleWatermarkImgError(
   if (!sourceAbsoluteUrl || img.dataset.wmFb === '1') return;
   if (img.src.includes('/api/media/watermarked')) return;
   img.dataset.wmFb = '1';
+  img.removeAttribute('srcset');
+  img.removeAttribute('sizes');
   if (isPropertyOriginalUrl(sourceAbsoluteUrl)) {
     img.src = watermarkApiUrl(sourceAbsoluteUrl, false);
     return;
   }
-  if (isPublicDisplayMediaUrl(sourceAbsoluteUrl)) {
-    img.src = sourceAbsoluteUrl;
+  // Public payloads now expose the wm URL, not the master. Ask the API to
+  // create the missing copy instead of requesting the same 404 again.
+  const failed = img.currentSrc || img.src || sourceAbsoluteUrl;
+  if (failed.includes('/vrgeorgia/wm/')) {
+    img.src = watermarkApiUrl(failed, false);
   }
 }
 

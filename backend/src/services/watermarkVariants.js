@@ -8,7 +8,7 @@
  * later request is a redirect to the CDN-served file.
  */
 import crypto from 'node:crypto';
-import { getR2ObjectByUrl, isR2Configured, keyFromPublicUrl, uploadBufferToR2 } from './r2Media.js';
+import { getR2ObjectByUrl, isR2Configured, keyFromPublicUrl, r2ObjectExists, uploadBufferToR2 } from './r2Media.js';
 import { WATERMARK_DISPLAY_MAX_DIMENSION, applyTextWatermark } from './watermarkMedia.js';
 
 /** Bump when the watermark look, format, or size changes so old copies are not reused. */
@@ -18,7 +18,6 @@ const VARIANT_EXT = 'webp';
 const VARIANT_CONTENT_TYPE = 'image/webp';
 const KNOWN_VARIANTS_MAX = 20_000;
 const SOURCE_FETCH_TIMEOUT_MS = 60_000;
-const HEAD_TIMEOUT_MS = 5_000;
 
 /**
  * Promise-based concurrency limiter.
@@ -89,13 +88,12 @@ function publicUrlForKey(key) {
 }
 
 async function variantExists(publicUrl) {
+  const key = keyFromPublicUrl(publicUrl);
+  if (!key) return false;
   try {
-    const res = await fetch(publicUrl, {
-      method: 'HEAD',
-      signal: AbortSignal.timeout(HEAD_TIMEOUT_MS),
-    });
-    return res.ok;
-  } catch {
+    return await r2ObjectExists(key);
+  } catch (err) {
+    console.error('R2 watermark exists check failed:', err?.message || err);
     return false;
   }
 }

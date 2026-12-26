@@ -18,17 +18,30 @@ const APPLY = process.env.MIGRATE_APPLY === '1';
 const LIMIT = Number(process.env.MIGRATE_LIMIT || 0);
 const OFFSET = Number(process.env.MIGRATE_OFFSET || 0);
 const HEAD_TIMEOUT_MS = 5_000;
+const MAX_ATTEMPTS = 4;
+const RETRY_BASE_MS = 2_000;
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * true = object exists, false = definite 404, retries transient network errors.
+ * A network failure never counts as "missing" (avoids mass false positives).
+ */
 async function objectExists(publicUrl) {
-  try {
-    const res = await fetch(publicUrl, {
-      method: 'HEAD',
-      signal: AbortSignal.timeout(HEAD_TIMEOUT_MS),
-    });
-    return res.ok;
-  } catch {
-    return false;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const res = await fetch(publicUrl, {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(HEAD_TIMEOUT_MS),
+      });
+      if (res.ok) return true;
+      if (res.status === 404) return false;
+    } catch {
+      /* transient — retry */
+    }
+    await sleep(RETRY_BASE_MS * attempt);
   }
+  return null;
 }
 
 async function main() {
@@ -70,13 +83,19 @@ async function main() {
   let missingPresets = 0;
   let fixed = 0;
   let failed = 0;
+  let unknown = 0;
 
   for (const url of slice) {
     checked += 1;
     const need = [];
     for (const preset of DERIVED_PRESETS) {
       const pub = derivedPublicUrl(url, preset.id);
-      if (!(await objectExists(pub))) need.push(preset);
+      const exists = await objectExists(pub);
+      if (exists === null) {
+        unknown += 1;
+        continue;
+      }
+      if (!exists) need.push(preset);
     }
     if (!need.length) {
       if (checked % 200 === 0) {
@@ -94,12 +113,26 @@ async function main() {
     if (!APPLY) continue;
 
     for (const preset of need) {
-      try {
-        await getOrCreateDerivedVariant(url, preset);
-        fixed += 1;
-      } catch (err) {
+      let lastErr = null;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+        try {
+          await getOrCreateDerivedVariant(url, preset);
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          await sleep(RETRY_BASE_MS * attempt);
+        }
+      }
+      if (lastErr) {
         failed += 1;
-        console.error(`retry failed: ${preset.id}`, err?.message || err);
+        console.error(
+          `retry failed: ${preset.id}`,
+          lastErr?.message || lastErr,
+          lastErr?.cause?.code || ''
+        );
+      } else {
+        fixed += 1;
       }
     }
 
@@ -109,7 +142,7 @@ async function main() {
   }
 
   console.log(
-    `checked=${checked} missing_photos=${missingPhotos} missing_presets=${missingPresets} fixed=${fixed} failed=${failed} apply=${APPLY}`
+    `checked=${checked} missing_photos=${missingPhotos} missing_presets=${missingPresets} fixed=${fixed} failed=${failed} unknown=${unknown} apply=${APPLY}`
   );
   await mongoose.disconnect();
 }

@@ -23,7 +23,7 @@ import { BrokerContactChannels } from '@/components/BrokerContactChannels';
 import { PanoramaViewer } from '@/components/PanoramaViewer';
 import { PhotoThumbnailScrollStrip } from '@/components/PhotoThumbnailScrollStrip';
 import { isPanoramaPhoto } from '@/lib/panorama';
-import { handleWatermarkImgError } from '@/lib/imageUrl';
+import { handleWatermarkImgError, recoverMissedWatermarkError } from '@/lib/imageUrl';
 import {
   resolveGalleryPhotoUrl,
   startPropertyGalleryPreload,
@@ -250,6 +250,9 @@ function LightboxModal({ photos, panoramaPhotos, index, onClose, onChangeIndex, 
                   })}
                   alt={`Photo ${i + 1}`}
                   className="h-full w-full object-cover"
+                  ref={(img) => {
+                    if (!isPanoramaPhoto(p, panoramaPhotos)) recoverMissedWatermarkError(img, p);
+                  }}
                   onError={(e) => {
                     if (!isPanoramaPhoto(p, panoramaPhotos)) {
                       handleWatermarkImgError(e, p);
@@ -835,6 +838,9 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
                   decoding={active ? 'sync' : 'async'}
                   loading={active ? 'eager' : 'lazy'}
                   className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
+                  ref={(img) => {
+                    if (useWmFallback) recoverMissedWatermarkError(img, masterSrc);
+                  }}
                   onError={onWmError}
                 />
                 <img
@@ -846,6 +852,9 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
                   decoding={active ? 'sync' : 'async'}
                   loading={active ? 'eager' : 'lazy'}
                   className="absolute inset-0 h-full w-full object-contain"
+                  ref={(img) => {
+                    if (useWmFallback) recoverMissedWatermarkError(img, masterSrc);
+                  }}
                   onError={onWmError}
                 />
               </span>
@@ -1160,6 +1169,9 @@ export function PropertyDetailInner({ initialProperty = null, initialLang }: Pro
                   })}
                   alt={`Photo ${idx + 1}`}
                   className={`h-[140px] sm:h-[180px] w-auto rounded-lg ${is360Thumb ? 'object-contain bg-slate-900 min-w-[200px]' : 'object-cover'}`}
+                  ref={(img) => {
+                    if (!is360Thumb) recoverMissedWatermarkError(img, p);
+                  }}
                   onError={(e) => {
                     if (!is360Thumb) handleWatermarkImgError(e, p);
                   }}

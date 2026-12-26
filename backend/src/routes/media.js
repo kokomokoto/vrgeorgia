@@ -6,6 +6,7 @@ import {
   fetchSourceImage,
   getOrCreateDisplayVariant,
   renderDisplayVariant,
+  variantKeyForSource,
   watermarkLimit,
 } from '../services/watermarkVariants.js';
 import {
@@ -14,6 +15,7 @@ import {
   presetByWidth,
 } from '../services/imageVariants.js';
 import {
+  getR2ObjectByUrl,
   getR2ObjectStreamByUrl,
   isPropertyOriginalUrl,
   keyFromPublicUrl,
@@ -217,10 +219,38 @@ router.get('/media/variant', async (req, res) => {
  * Default (inline): redirect to a stored, CDN-served watermarked copy; the first
  * request renders it once. Optional: &download=1 → full-size attachment (save-as).
  */
+function isWatermarkDisplayUrl(raw) {
+  const key = keyFromPublicUrl(raw);
+  return Boolean(key && key.startsWith('vrgeorgia/wm/'));
+}
+
+/** Public pages only have the wm URL. Resolve it back to the stored master. */
+async function sourceUrlForWatermarkDisplay(wmUrl) {
+  const wanted = keyFromPublicUrl(wmUrl);
+  if (!wanted) return null;
+  const docs = await Property.find({ deletedAt: null, photos: { $exists: true, $ne: [] } })
+    .select('photos listingVisibility status')
+    .lean();
+  for (const doc of docs) {
+    const visibility = doc.listingVisibility || 'public';
+    if (visibility === 'private') continue;
+    for (const photo of doc.photos || []) {
+      if (!isPropertyOriginalUrl(photo)) continue;
+      if (variantKeyForSource(photo) === wanted) return photo;
+    }
+  }
+  return null;
+}
+
 router.get('/media/watermarked', async (req, res) => {
-  const url = String(req.query.url || '').trim();
+  let url = String(req.query.url || '').trim();
   if (!url || !isAllowedMediaUrl(url)) {
     return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
+  }
+  if (isWatermarkDisplayUrl(url)) {
+    const source = await sourceUrlForWatermarkDisplay(url);
+    if (!source) return res.status(404).json({ message: 'მედია ვერ მოიძებნა' });
+    url = source;
   }
   if (!isPropertyOriginalUrl(url)) {
     return res.status(400).json({ message: 'არასწორი ან აკრძალული URL' });
@@ -250,8 +280,15 @@ router.get('/media/watermarked', async (req, res) => {
     }
 
     if (variant && !variant.buffer) {
-      res.setHeader('Cache-Control', LONG_CACHE);
-      return res.redirect(302, variant.publicUrl);
+      // Stream the stored copy. A 302 to the CDN can land on a cached 404
+      // even after the object has been written.
+      const stored = await getR2ObjectByUrl(variant.publicUrl);
+      if (stored?.buffer?.length) {
+        res.setHeader('Content-Type', 'image/webp');
+        res.setHeader('Cache-Control', LONG_CACHE);
+        res.setHeader('Content-Disposition', 'inline');
+        return res.send(stored.buffer);
+      }
     }
 
     const out = variant?.buffer || (await renderDisplayVariant(url));

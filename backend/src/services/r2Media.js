@@ -4,7 +4,7 @@
  * at the edge — not here.
  */
 import { randomUUID } from 'crypto';
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 
 function required(name) {
   const v = process.env[name]?.trim();
@@ -57,6 +57,24 @@ export function keyFromPublicUrl(url) {
     return null;
   }
   return null;
+}
+
+/** True when the object exists in the bucket. Public HEAD on media.vhome.ge returns 403. */
+export async function r2ObjectExists(key) {
+  if (!key || !isR2Configured()) return false;
+  try {
+    await getClient().send(
+      new HeadObjectCommand({
+        Bucket: required('R2_BUCKET'),
+        Key: key,
+      })
+    );
+    return true;
+  } catch (err) {
+    const status = err?.$metadata?.httpStatusCode;
+    if (status === 404 || err?.name === 'NotFound' || err?.name === 'NoSuchKey') return false;
+    throw err;
+  }
 }
 
 /** Listing masters live under vrgeorgia/properties/ and must not be fetched anonymously. */

@@ -2,6 +2,18 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — Favorites and compare ignored the selected site language (REG-019)
+
+- **Seen:** With KA selected, `/favorites` showed English titles and `Tbilisi` while the homepage showed the same listings in Georgian
+- **Cause:** Favorites and compare called `getProperty(id)` without `lang`. The API then used the browser `Accept-Language`, which was English
+- **Fix / Guard:** Pass `apiLang(i18n.language)` into those detail requests and reload when the language changes. Do not depend on `Accept-Language` for listing text
+
+## 2026-12 — Listing gallery photos disappeared behind cached wm/v3 404s (REG-018)
+
+- **Seen:** Listing galleries showed broken photo placeholders while homepage cards still loaded. `GET` of a missing `https://media.vhome.ge/vrgeorgia/wm/v3/...webp` returned a cached 404 with `max-age=14400`
+- **Cause:** Many listings had no `wm/v3` copy. Cloudflare kept the 404 for 4 hours. The page fallback reused the same wm URL because public APIs no longer return the master URL
+- **Fix / Guard:** Create missing `wm/v3` copies, purge that prefix, check existence in R2, and fall back to `/api/media/watermarked`. Browser Cache TTL stays on Respect Existing Headers
+
 ## 2026-12 — Original listing photos were publicly downloadable (REG-017)
 
 - **Seen:** A site review found master photo URLs such as `https://media.vhome.ge/vrgeorgia/properties/...` open without a watermark. The same files were also reachable on the bucket `r2.dev` URL

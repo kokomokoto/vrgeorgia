@@ -1,8 +1,10 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Property } from '@/lib/types';
 import { ApiHttpError, getProperty } from '@/lib/api';
+import { apiLang } from '@/lib/apiLang';
 
 interface CompareContextType {
   compareList: string[];
@@ -38,6 +40,8 @@ const CompareContext = createContext<CompareContextType | null>(null);
 const MAX_COMPARE_ITEMS = 20;
 
 export function CompareProvider({ children }: { children: ReactNode }) {
+  const { i18n } = useTranslation();
+  const lang = apiLang(i18n.language);
   const [compareList, setCompareList] = useState<string[]>([]);
   const [compareProperties, setCompareProperties] = useState<Property[]>([]);
   const [compareCount, setCompareCount] = useState(0);
@@ -67,7 +71,7 @@ export function CompareProvider({ children }: { children: ReactNode }) {
     Promise.all(
       compareList.map(async (id) => {
         try {
-          const res = await getProperty(id);
+          const res = await getProperty(id, lang);
           return { id, property: res.property, missing: false };
         } catch (err) {
           return { id, property: null, missing: isGoneListing(err) };
@@ -88,7 +92,7 @@ export function CompareProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [compareList, hydrated]);
+  }, [compareList, hydrated, lang]);
 
   const addToCompare = (id: string) => {
     if (compareList.length >= MAX_COMPARE_ITEMS) return;

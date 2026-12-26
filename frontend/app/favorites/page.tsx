@@ -8,6 +8,7 @@ import CompareButton from '@/components/CompareButton';
 import FavoriteButton, { replaceStoredFavorites } from '@/components/FavoriteButton';
 import PinnedListingMark from '@/components/PinnedListingMark';
 import { ApiHttpError, getProperty } from '@/lib/api';
+import { apiLang } from '@/lib/apiLang';
 import { PropertyThumbImage } from '@/components/PropertyThumbImage';
 import type { Property } from '@/lib/types';
 
@@ -24,7 +25,8 @@ function getLocalFavorites(): string[] {
 }
 
 export default function FavoritesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = apiLang(i18n.language);
   const [favorites, setFavorites] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -34,18 +36,24 @@ export default function FavoritesPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    
+
     const favoriteIds = getLocalFavorites();
     if (favoriteIds.length === 0) {
+      setFavorites([]);
+      setLoadFailed(false);
       setLoading(false);
       return;
     }
 
-    // თითოეული ფავორიტის ჩატვირთვა
+    let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
+
+    // თითოეული ფავორიტის ჩატვირთვა საიტის მიმდინარე ენაზე
     Promise.all(
       favoriteIds.map(async (id) => {
         try {
-          const res = await getProperty(id);
+          const res = await getProperty(id, lang);
           return { id, property: res.property, missing: false, failed: false };
         } catch (err) {
           const missing = err instanceof ApiHttpError && (err.status === 404 || err.status === 400);
@@ -53,6 +61,7 @@ export default function FavoritesPage() {
         }
       })
     ).then((rows) => {
+      if (cancelled) return;
       const gone = rows.filter((row) => row.missing).map((row) => row.id);
       if (gone.length > 0) {
         replaceStoredFavorites(favoriteIds.filter((id) => !gone.includes(id)));
@@ -61,7 +70,11 @@ export default function FavoritesPage() {
       setLoadFailed(rows.some((row) => row.failed) && rows.every((row) => !row.property));
       setLoading(false);
     });
-  }, [hydrated]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, lang]);
 
   // ფავორიტის წაშლისას განახლება
   const handleRemove = (propertyId: string) => {

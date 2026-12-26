@@ -28,10 +28,10 @@ Agent report values: `pass` | `fail` | `skipped`.
 
 ## REG-002 — Gallery / property photos load
 
-- **Symptom:** Broken images on property detail or profile cards
-- **Verify:** Open a property with photos (`/property/...`); thumbs and main image load
-- **Pass:** No broken listing images on the checked property
-- **Guard:** Prefer R2 / CF image URLs; watch transform quota failures
+- **Symptom:** Broken images on property detail, favorites, compare, or profile cards
+- **Verify:** Open a property with photos (`/property/...`). Every gallery photo and every thumb must load, not only the main image. Repeat on `/favorites` and `/compare` when those lists have saved listings
+- **Pass:** Every listing photo on the checked pages is visible; no broken-image placeholders
+- **Guard:** Prefer R2 / CF image URLs; watch transform quota failures. A missing `wm/v3` copy must still show through the watermark fallback (REG-018)
 
 ---
 
@@ -171,6 +171,24 @@ Agent report values: `pass` | `fail` | `skipped`.
 - **Verify:** `GET /api/properties/:id` and the property HTML must not contain `/vrgeorgia/properties/`. Direct GET of a known master URL on `media.vhome.ge` and on the bucket `r2.dev` host must fail. Gallery photos still load from `wm/v3`, cards from `derived/v1`, and 360 from `/api/media/panorama`
 - **Pass:** Master URLs are absent from public responses and return a non-200; watermarked gallery, card thumbs, and 360 still load
 - **Guard:** Keep masters readable only with R2 credentials. Public API rewrites `photos` / `panoramaPhotos`. `/api/media/raw` must refuse listing masters. Do not re-enable the bucket public development URL
+
+---
+
+## REG-018 — Listing gallery photos stay visible when a wm/v3 copy is missing
+
+- **Symptom:** Listing gallery, photo strip, favorites, and compare show broken images while homepage cards still load
+- **Verify:** Open a listing such as `https://vhome.ge/property/...-100632` and `http://localhost:3000/favorites` with saved listings. Gallery and favorite `<img>` sources under `https://media.vhome.ge/vrgeorgia/wm/v3/` must render. A missing copy must not stay a cached 404 for hours. `GET /api/media/watermarked?url=<wm/v3 url>` must return `image/webp`
+- **Pass:** Every gallery, favorite, and compare photo is visible; a previously missing `wm/v3` URL returns 200 `image/webp`; master URLs still return non-200
+- **Guard:** Favorites and compare load detail payloads, so their cards receive `wm/v3` URLs. `PropertyThumbImage` must fall back to `/api/media/watermarked` for those URLs. Check watermark existence in R2, not with a public HEAD. Do not point the fallback back at the same missing wm URL. Keep Cloudflare Browser Cache TTL on Respect Existing Headers so a 404 is not stored for 4 hours
+
+---
+
+## REG-019 — Saved listings load in the selected site language
+
+- **Symptom:** Site language is KA, but `/favorites` or `/compare` shows English titles and city names such as `House for sale in Tsavkis` / `Tbilisi`
+- **Verify:** With the language switcher on KA, open `/favorites` and `/compare` with saved listings. Repeat after switching to EN and RU. Detail requests must include `?lang=` for the selected language. The same listing on the homepage must use that language too
+- **Pass:** Titles and cities match the selected language; requests are `/api/properties/:id?lang=ka|en|ru`; switching language reloads the saved listings in the new language
+- **Guard:** `getProperty` must receive `apiLang(i18n.language)`. Do not rely on the browser `Accept-Language` header, because that can stay English while the site is Georgian
 
 ---
 

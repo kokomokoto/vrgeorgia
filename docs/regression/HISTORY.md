@@ -2,6 +2,12 @@
 
 Short log of issues that already bit us. Newest first.
 
+## 2026-12 — New uploads left gallery wm/v3 copies missing (REG-020)
+
+- **Seen:** After publishing a listing, gallery `wm/v3` URLs returned 404 until someone opened the page and the API fallback created the copy
+- **Cause:** Upload stored the master and queued only `derived/v1` card thumbs. Public detail responses already pointed at `wm/v3`, so the first visitor hit a missing object
+- **Fix / Guard:** After upload, queue `getOrCreateDisplayVariant` for each regular photo on the same serial chain as derived thumbs. Keep the gallery fallback if a copy is still missing
+
 ## 2026-12 — Favorites and compare ignored the selected site language (REG-019)
 
 - **Seen:** With KA selected, `/favorites` showed English titles and `Tbilisi` while the homepage showed the same listings in Georgian

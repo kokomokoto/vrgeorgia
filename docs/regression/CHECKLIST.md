@@ -192,6 +192,15 @@ Agent report values: `pass` | `fail` | `skipped`.
 
 ---
 
+## REG-020 — New listing photos get a wm/v3 copy at upload
+
+- **Symptom:** A freshly uploaded listing gallery is blank or falls back to `/api/media/watermarked` because `https://media.vhome.ge/vrgeorgia/wm/v3/...webp` returns 404
+- **Verify:** Upload a listing with at least one regular photo. Before opening the gallery, wait for the post-upload queue, then check the `wm/v3` object in R2. After that, `GET` the public wm URL. Open `/property/...` and confirm every gallery photo loads from `wm/v3`
+- **Pass:** Each regular uploaded photo has a `wm/v3` WebP copy without a gallery visit; the public wm URL returns 200 `image/webp`; the gallery shows the photos
+- **Guard:** `uploadPropertyPhotosFromFiles` must queue `getOrCreateDisplayVariant` for regular photos after the response, on the same serial chain as derived thumbs. Do not watermark during the upload request. Keep the gallery API fallback for a copy that is still missing. Panoramas stay on `/api/media/panorama`
+
+---
+
 ## After checks
 
 ```text

@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { uploadImageBuffer } from './mediaStorage.js';
 import { ensureDerivedVariantsForUpload } from './imageVariants.js';
+import { getOrCreateDisplayVariant } from './watermarkVariants.js';
 
 /** Cloudinary უფასო/საწყისი გეგმის ლიმიტი (~10 MB) — 360° პანორამა */
 export const CLOUDINARY_MAX_BYTES = 10 * 1024 * 1024 - 256 * 1024;
@@ -133,17 +134,34 @@ const MEDIA_UPLOAD_ATTEMPTS = 3;
 const DERIVED_RSS_PAUSE_BYTES = 1450 * 1024 * 1024;
 let derivedChain = Promise.resolve();
 
-function scheduleDerivedVariants(url) {
+/**
+ * Create the public gallery copy and card thumbs after the upload response.
+ * Watermarking stays off the request path: one full decode at a time.
+ * @param {string} sourceUrl
+ */
+export async function ensureListingDisplayVariants(sourceUrl) {
+  if (!sourceUrl) return;
+  try {
+    await getOrCreateDisplayVariant(sourceUrl);
+  } catch (err) {
+    if (err?.code !== 'R2_NOT_CONFIGURED') {
+      console.error('watermark variant failed:', err?.message || err);
+    }
+  }
+  await ensureDerivedVariantsForUpload(sourceUrl);
+}
+
+function scheduleListingDisplayVariants(url) {
   derivedChain = derivedChain
     .then(async () => {
       for (let i = 0; i < 20; i += 1) {
         if (process.memoryUsage().rss < DERIVED_RSS_PAUSE_BYTES) break;
         await new Promise((resolve) => setTimeout(resolve, 1500));
       }
-      await ensureDerivedVariantsForUpload(url);
+      await ensureListingDisplayVariants(url);
     })
     .catch((err) => {
-      console.error('derived variant queue:', err?.message || err);
+      console.error('listing display variant queue:', err?.message || err);
     });
 }
 
@@ -184,7 +202,7 @@ export async function uploadPropertyPhotosFromFiles(files, panoramaFlags = []) {
   const panoramaUrls = [];
   const warnings = [];
   const failures = [];
-  const derivedAfterResponse = [];
+  const displayAfterResponse = [];
 
   for (let i = 0; i < list.length; i++) {
     const file = list[i];
@@ -206,8 +224,8 @@ export async function uploadPropertyPhotosFromFiles(files, panoramaFlags = []) {
       if (isPanorama) {
         panoramaUrls.push(url);
       } else {
-        // WebP thumbs must not decode while this request is still compressing.
-        derivedAfterResponse.push(url);
+        // Gallery wm/v3 and card thumbs must not decode while this request is still compressing.
+        displayAfterResponse.push(url);
       }
       const limit = isPanorama ? CLOUDINARY_MAX_BYTES : REGULAR_MAX_BYTES;
       if (file.size > limit) {
@@ -223,7 +241,7 @@ export async function uploadPropertyPhotosFromFiles(files, panoramaFlags = []) {
     }
   }
 
-  for (const url of derivedAfterResponse) scheduleDerivedVariants(url);
+  for (const url of displayAfterResponse) scheduleListingDisplayVariants(url);
 
   return { urls, warnings, failures, panoramaUrls };
 }

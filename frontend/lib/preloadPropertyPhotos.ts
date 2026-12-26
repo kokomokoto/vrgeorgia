@@ -22,26 +22,36 @@ function masterPhotoUrl(photo: string): string {
   return resolvePropertyImageUrl(photo, 'original');
 }
 
-/** Preload direct R2 wm URL; on miss, warm via API (creates variant + 302). */
+function watermarkFallbackUrl(url: string, sourceAbsoluteUrl?: string): string {
+  if (!url || url.includes('/api/media/watermarked')) return '';
+  if (sourceAbsoluteUrl && isPropertyOriginalUrl(sourceAbsoluteUrl)) {
+    return watermarkApiUrl(sourceAbsoluteUrl, false);
+  }
+  // Public pages only have the wm URL. Ask the API to create the missing copy.
+  const failed = url.includes('/vrgeorgia/wm/')
+    ? url
+    : sourceAbsoluteUrl && sourceAbsoluteUrl.includes('/vrgeorgia/wm/')
+      ? sourceAbsoluteUrl
+      : '';
+  return failed ? watermarkApiUrl(failed, false) : '';
+}
+
+/** Preload direct R2 wm URL; on miss, warm via API (creates variant). */
 export function preloadImageUrl(url: string, sourceAbsoluteUrl?: string): Promise<void> {
   if (!url) return Promise.resolve();
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve();
     img.onerror = () => {
-      if (
-        sourceAbsoluteUrl &&
-        isPropertyOriginalUrl(sourceAbsoluteUrl) &&
-        !url.includes('/api/media/watermarked')
-      ) {
-        const api = watermarkApiUrl(sourceAbsoluteUrl, false);
-        const retry = new Image();
-        retry.onload = () => resolve();
-        retry.onerror = () => resolve();
-        retry.src = api;
+      const api = watermarkFallbackUrl(url, sourceAbsoluteUrl);
+      if (!api) {
+        resolve();
         return;
       }
-      resolve();
+      const retry = new Image();
+      retry.onload = () => resolve();
+      retry.onerror = () => resolve();
+      retry.src = api;
     };
     img.src = url;
   });
@@ -95,11 +105,12 @@ export function startPropertyGalleryPreload(
     };
     img.onload = done;
     img.onerror = () => {
-      if (source && isPropertyOriginalUrl(source) && !url.includes('/api/media/watermarked')) {
+      const api = watermarkFallbackUrl(url, source);
+      if (api) {
         const retry = new Image();
         retry.onload = done;
         retry.onerror = done;
-        retry.src = watermarkApiUrl(source, false);
+        retry.src = api;
         return;
       }
       done();
